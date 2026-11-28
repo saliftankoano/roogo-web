@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentClerkUser } from "@/lib/current-clerk-user";
 import {
   type EffectiveStaffLevel,
   type StaffCapability,
@@ -64,7 +65,7 @@ export async function requireClerkStaffCapability(
       error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     };
   }
-  const clerkUser = await currentUser();
+  const clerkUser = await currentClerkUser();
   const level = staffLevelFromMetadata(clerkUser?.publicMetadata);
   if (!level || !staffLevelCan(level, capability)) {
     return { error: insufficientLevelResponse() };

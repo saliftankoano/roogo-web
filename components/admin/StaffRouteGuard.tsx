@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LockKeyIcon } from "@phosphor-icons/react/dist/ssr";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentClerkUser } from "@/lib/current-clerk-user";
 import {
   STAFF_LEVEL_LABELS,
   type StaffCapability,
@@ -22,7 +22,7 @@ export async function StaffRouteGuard({
   anyOf?: readonly StaffCapability[];
   children: React.ReactNode;
 }) {
-  const user = await currentUser();
+  const user = await currentClerkUser();
   const level = staffLevelFromMetadata(user?.publicMetadata);
   const needed = anyOf ?? (capability ? [capability] : []);
   const allowed = needed.some((c) => staffLevelCan(level, c));

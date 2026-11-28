@@ -1,4 +1,4 @@
-import { currentUser } from "@clerk/nextjs/server";
+import { currentClerkUser } from "@/lib/current-clerk-user";
 import { urbanist } from "@/components/admin/team/font";
 import { loadInbox, loadResponseSummary } from "@/lib/social/inbox-server";
 import { staffLevelCan } from "@/lib/staff-access";
@@ -17,7 +17,7 @@ export const metadata = { title: "Réseaux | Studio" };
 // team board); it never reaches other levels' pages.
 export default async function ReseauxPage() {
   const now = new Date();
-  const canSeeDelays = await currentUser()
+  const canSeeDelays = await currentClerkUser()
     .then((user) => staffLevelCan(staffLevelFromMetadata(user?.publicMetadata), "team.manage"))
     .catch(() => false);
   const [initial, responses] = await Promise.all([
