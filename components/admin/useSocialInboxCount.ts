@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { badgeIsFresh, lastBadge, rememberBadge } from "./badgeCache";
 
 const EVENT = "roogo-social-inbox-changed";
+const BADGE = "social-inbox";
 
 /** Call after a reply or a status change, so every « Réseaux » badge refreshes. */
 export function notifySocialInboxChanged() {
@@ -21,7 +23,7 @@ const ZERO: SocialInboxCount = { total: 0, overdue: 0 };
  * migration 101.
  */
 export function useSocialInboxCount(enabled: boolean): SocialInboxCount {
-  const [count, setCount] = useState<SocialInboxCount>(ZERO);
+  const [count, setCount] = useState<SocialInboxCount>(() => lastBadge<SocialInboxCount>(BADGE) ?? ZERO);
   useEffect(() => {
     if (!enabled) {
       setCount(ZERO);
@@ -33,17 +35,18 @@ export function useSocialInboxCount(enabled: boolean): SocialInboxCount {
         const res = await fetch("/api/admin/social/inbox/count");
         if (!res.ok) return;
         const data = (await res.json()) as { total?: number; overdue?: number };
-        if (alive) {
-          setCount({
-            total: typeof data.total === "number" ? data.total : 0,
-            overdue: typeof data.overdue === "number" ? data.overdue : 0,
-          });
-        }
+        const next = {
+          total: typeof data.total === "number" ? data.total : 0,
+          overdue: typeof data.overdue === "number" ? data.overdue : 0,
+        };
+        rememberBadge(BADGE, next);
+        if (alive) setCount(next);
       } catch {
         // The badge is a hint; Studio > Réseaux stays the source of truth.
       }
     };
-    void load();
+    if (badgeIsFresh(BADGE)) setCount(lastBadge<SocialInboxCount>(BADGE) ?? ZERO);
+    else void load();
     const id = window.setInterval(load, 120_000);
     window.addEventListener(EVENT, load);
     window.addEventListener("focus", load);

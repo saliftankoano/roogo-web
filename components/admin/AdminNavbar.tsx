@@ -21,6 +21,9 @@ import { useStaffAccess } from "@/components/admin/StaffAccessProvider";
 import { useStudioApprovals } from "./useStudioApprovals";
 import { useSocialInboxCount } from "./useSocialInboxCount";
 import { InboxBadge } from "./InboxBadge";
+import { badgeIsFresh, lastBadge, rememberBadge } from "./badgeCache";
+
+const TODAY_BADGE = "today-count";
 
 // The one staff bar (2026-10-20). The admin layout renders it, and the public
 // Navbar renders it too for a signed-in staff member or founder, so the bar
@@ -55,7 +58,7 @@ function isLinkActive(pathname: string, href: string) {
 
 /** Open tasks for today plus unread answers on demandes, on the "Accueil" item; refreshed when tasks change. */
 function useTodayCount(enabled: boolean) {
-  const [count, setCount] = useState<number | null>(null);
+  const [count, setCount] = useState<number | null>(() => lastBadge<number>(TODAY_BADGE) ?? null);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
@@ -64,16 +67,24 @@ function useTodayCount(enabled: boolean) {
         const response = await fetch("/api/admin/team-tasks?view=count");
         if (!response.ok) return;
         const body = (await response.json()) as { open?: number; unread?: number };
-        if (alive && typeof body.open === "number") setCount(body.open + (typeof body.unread === "number" ? body.unread : 0));
+        if (typeof body.open !== "number") return;
+        const next = body.open + (typeof body.unread === "number" ? body.unread : 0);
+        rememberBadge(TODAY_BADGE, next);
+        if (alive) setCount(next);
       } catch {
         // The badge is a convenience; the briefing page shows the real list.
       }
     };
-    load();
+    // Skip the request when the answer is under a minute old; a task change in
+    // this tab or coming back to the tab always asks again (someone else may
+    // have assigned or answered something meanwhile).
+    if (!badgeIsFresh(TODAY_BADGE)) load();
     window.addEventListener(TEAM_TASKS_CHANGED, load);
+    window.addEventListener("focus", load);
     return () => {
       alive = false;
       window.removeEventListener(TEAM_TASKS_CHANGED, load);
+      window.removeEventListener("focus", load);
     };
   }, [enabled]);
   return count;
