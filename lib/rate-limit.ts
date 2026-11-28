@@ -1,6 +1,11 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import { resolveRedisEnv } from "./redis-env";
+import {
+  REDIS_REQUEST_TIMEOUT_MS,
+  REDIS_RETRIES,
+  REDIS_RETRY_BACKOFF_MS,
+  resolveRedisEnv,
+} from "./redis-env";
 
 // UPSTASH_REDIS_REST_* first, else the Vercel KV integration's KV_REST_API_*
 // (the only ones set on production Vercel). Presence is logged once, never
@@ -10,7 +15,14 @@ const redisEnv = resolveRedisEnv();
 let redis: Redis | null = null;
 
 if (redisEnv.url && redisEnv.token) {
-  redis = new Redis({ url: redisEnv.url, token: redisEnv.token });
+  // Fail fast: an unreachable Redis must cost milliseconds, not seconds
+  // (see REDIS_RETRIES in ./redis-env).
+  redis = new Redis({
+    url: redisEnv.url,
+    token: redisEnv.token,
+    retry: { retries: REDIS_RETRIES, backoff: () => REDIS_RETRY_BACKOFF_MS },
+    signal: () => AbortSignal.timeout(REDIS_REQUEST_TIMEOUT_MS),
+  });
 }
 console.info(
   `[rate-limit] Redis ${redis ? `configured (from ${redisEnv.source} env vars)` : "not configured, rate limiting off"}`,

@@ -68,7 +68,13 @@ export async function GET(req: Request) {
     const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
 
     // Try cache first
-    const cached = await redis?.get<OwnersAgentsUser[]>(CACHE_KEY);
+    // The cache is a shortcut: when Redis does not answer, read Supabase.
+    let cached: OwnersAgentsUser[] | null | undefined = null;
+    try {
+      cached = await redis?.get<OwnersAgentsUser[]>(CACHE_KEY);
+    } catch (cacheError) {
+      console.warn("[owners-agents] cache read failed (Redis unreachable):", cacheError);
+    }
     if (cached) {
       return cors(NextResponse.json({ users: filterUsers(cached, q) }), req);
     }
@@ -96,7 +102,11 @@ export async function GET(req: Request) {
     }));
 
     // Store in cache
-    await redis?.set(CACHE_KEY, items, { ex: CACHE_TTL_S });
+    try {
+      await redis?.set(CACHE_KEY, items, { ex: CACHE_TTL_S });
+    } catch (cacheError) {
+      console.warn("[owners-agents] cache write failed (Redis unreachable):", cacheError);
+    }
 
     return cors(NextResponse.json({ users: filterUsers(items, q) }), req);
   } catch (error) {
