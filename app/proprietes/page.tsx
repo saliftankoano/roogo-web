@@ -1,16 +1,22 @@
 import JsonLd from "@/components/JsonLd";
 import { AllListingsDirectory } from "@/components/ListingLinks";
 import { PropertiesClient } from "@/components/PropertiesClient";
-import { fetchAllOnlineProperties, fetchProperties } from "@/lib/data";
+import { fetchAllOnlineProperties } from "@/lib/data";
 import { getPropertiesCollectionSchema } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
 
+// One read instead of two. The page used to fetch the first 100 live listings
+// and then every live listing again (for the link directory), both with all
+// columns. The grid's 100 are now taken from the full list, in the same order
+// fetchProperties gave: newest first, sponsored listings ahead.
+const GRID_LIMIT = 100;
+
 export default async function PropertiesPage() {
-  const [{ properties }, allOnline] = await Promise.all([
-    fetchProperties({ limit: 100, status: "en_ligne" }),
-    fetchAllOnlineProperties(),
-  ]);
+  const allOnline = await fetchAllOnlineProperties();
+  const properties = allOnline
+    .slice(0, GRID_LIMIT)
+    .sort((a, b) => Number(b.isSponsored) - Number(a.isSponsored));
 
   return (
     <>
