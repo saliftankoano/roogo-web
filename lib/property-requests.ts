@@ -4,6 +4,8 @@ export const PROPERTY_REQUEST_TYPES = [
   "Maison",
   "Villa",
   "Appartement",
+  "Chambre-salon",
+  "Studio",
   "Terrain",
   "Bureau",
   "Commerce",
@@ -37,8 +39,9 @@ export function canRespondToPropertyRequest(role: string | null | undefined) {
 }
 
 const amount = z.number().int().positive().max(1_000_000_000_000);
-export const propertyRequestSchema = z
-  .object({
+// 'new' = sent from roogobf.com/demande, waiting for the team (« À trier »).
+export const PROPERTY_REQUEST_STATUSES = ["new", "draft", "open", "closed"] as const;
+const requestFields = {
     title: z.string().trim().min(5).max(160),
     description: z.string().trim().min(10).max(4000),
     listing_type: z.enum(["vendre", "louer"]),
@@ -60,12 +63,41 @@ export const propertyRequestSchema = z
     customer_name: z.string().trim().min(2).max(160),
     customer_contact: z.string().trim().min(5).max(200),
     internal_notes: z.string().trim().max(4000).default(""),
-    status: z.enum(["draft", "open", "closed"]).default("draft"),
+    status: z.enum(PROPERTY_REQUEST_STATUSES).default("draft"),
+};
+const budgetOrder = {
+  check: (v: { budget_min: number | null; budget_max: number }) =>
+    v.budget_min === null || v.budget_min <= v.budget_max,
+  message: { message: "Le budget minimum doit être inférieur au maximum.", path: ["budget_min"] },
+};
+export const propertyRequestSchema = z
+  .object(requestFields)
+  .refine(budgetOrder.check, budgetOrder.message);
+
+// Staff editing a request that came from the site (source 'site'): the
+// agents' commission can stay empty while it is not open to owners and agents.
+export const siteRequestEditSchema = z
+  .object({
+    ...requestFields,
+    commission_rate: requestFields.commission_rate.nullable().default(null),
+    commission_terms: z
+      .string()
+      .trim()
+      .max(3000)
+      .nullable()
+      .default(null)
+      .transform((v) => (v ? v : null)),
   })
-  .refine((v) => v.budget_min === null || v.budget_min <= v.budget_max, {
-    message: "Le budget minimum doit être inférieur au maximum.",
-    path: ["budget_min"],
-  });
+  .refine(budgetOrder.check, budgetOrder.message)
+  .refine(
+    (v) =>
+      v.status !== "open" ||
+      (v.commission_rate !== null && (v.commission_terms?.length ?? 0) >= 20),
+    {
+      message: "Pour ouvrir l'appel aux agents, indiquez la commission et ses conditions (20 caractères au moins).",
+      path: ["commission_rate"],
+    },
+  );
 
 export const propertyResponseSchema = z
   .object({
@@ -130,11 +162,32 @@ export const responseReviewSchema = z
 
 export type PropertyRequestInput = z.infer<typeof propertyRequestSchema>;
 export type PropertyResponseInput = z.infer<typeof propertyResponseSchema>;
+export type PropertyRequestStatus = (typeof PROPERTY_REQUEST_STATUSES)[number];
 export type PropertyRequest = Omit<
   PropertyRequestInput,
-  "customer_name" | "customer_contact" | "internal_notes"
+  "customer_name" | "customer_contact" | "internal_notes" | "commission_rate" | "commission_terms"
 > & {
   id: string;
+  // Null only on a request from the site that is not open yet (migration 114).
+  commission_rate: number | null;
+  commission_terms: string | null;
+  // Migration 114: absent on rows read before it runs.
+  source?: "staff" | "site";
+  min_salons?: number | null;
+  neighborhoods?: string[];
+  excluded_zones?: string[];
+  move_in?: string | null;
+  must_haves?: string[];
+  courtyard?: string | null;
+  business_activity?: string | null;
+  documents_expected?: string[];
+  funds_ready?: string | null;
+  searcher_for?: string | null;
+  searcher_location?: string | null;
+  searcher_country?: string | null;
+  customer_whatsapp?: string | null;
+  contact_time?: string | null;
+  customer_message?: string | null;
   created_at: string;
   updated_at: string;
   customer_name?: string;

@@ -11,6 +11,7 @@
 
 import { randomUUID } from "node:crypto";
 import { createClerkClient } from "@clerk/backend";
+import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { redis } from "@/lib/rate-limit";
 import { isTikTokConnected } from "./tiktok-store";
@@ -306,9 +307,18 @@ const clerkList: ListClerkUsers = async (params) => {
   return { data: page.data, totalCount: page.totalCount };
 };
 
+/** Runs the task once the response is sent; right away when there is no request (a script, a test). */
+const afterResponse = (task: () => Promise<void>) => {
+  try {
+    after(task);
+  } catch {
+    void task();
+  }
+};
+
 async function loadUsers(): Promise<UsersLoaded> {
   const [clerk, roogo] = await Promise.allSettled([
-    cachedClerkAccounts(clerkList, redis as unknown as CacheStore | null),
+    cachedClerkAccounts(clerkList, redis as unknown as CacheStore | null, Date.now(), afterResponse),
     loadSupabaseUsers(),
   ]);
   const roogoCount = roogo.status === "fulfilled" ? roogo.value.createdAts.length : null;

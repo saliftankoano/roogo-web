@@ -120,6 +120,7 @@ const isPublicRoute = createRouteMatcher([
   "/proprietes",
   "/visites-3d",
   "/proprietaires",
+  "/demande", // Public « demande spécifique » form, no account
   "/api/media/(.*)",
   "/mebo",
   "/mebo/plans(.*)",
@@ -128,6 +129,7 @@ const isPublicRoute = createRouteMatcher([
   "/louer/commercial",
   "/publier-bien",
   "/api/careers/apply",
+  "/api/demandes", // Public POST from /demande
   // Job applications: anonymous, deadline + rate limit checked in the handlers
   "/api/careers/job-applications(.*)",
   // API routes that need to be public (webhooks, health)

@@ -5,6 +5,32 @@ out. Newest first. For what shipped and when, see
 [`CHANGELOG.md`](./CHANGELOG.md); for how things work, see
 [`SYSTEM.md`](./SYSTEM.md).
 
+### Web speed: fix the region and Redis first, then the page weight — 2026-11-28
+
+**Decision:** "Every click is slow" was treated as several separate causes, fixed in this order: replace the dead Redis (done 2026-11-28); run the server functions in Frankfurt (`fra1`) next to Supabase, in its own PR ([#139](https://github.com/saliftankoano/roogo-web/pull/139)) so its effect could be measured alone; then the code fixes together ([#138](https://github.com/saliftankoano/roogo-web/pull/138)). Salif first asked for everything in one PR, then chose to ship Frankfurt separately (2026-11-28). The plan was reviewed by a three-round LLM Council ([artifact](https://claude.ai/artifact/UvFwziyySwEKMayPnboDhk)).
+
+**Why:** Supabase is in AWS eu-central-1 and the functions ran in iad1 (Virginia), so every query crossed the Atlantic (120 to 133 ms each in the Vercel logs), and admin pages make many queries in a row. Most visitors are in Burkina Faso, closer to Frankfurt than to Virginia. Shipping the region alone gave a clean before/after: Accueil 2.40 s to 0.80 s.
+
+**Ruled out / alternatives:**
+- `experimental.staleTimes`: staff would see stale tasks and goals.
+- `loading.tsx` on public pages: the streamed placeholder hurts SEO, and `[slug]` pages call `notFound()` and `redirect()`.
+- Removing `headers()` from the root layout: Mêbo's satellite sign-in needs it.
+- Deferred, not refused: trimming listing columns, ISR, removing the `key={pathname}` remount of the admin shell, LazyMotion, converting the 32 client pages. See [ROADMAP](./ROADMAP.md#later).
+
+**Redis must fail fast:** Redis is a cache and a rate limiter, never the source of truth. The client retries once with a 1.5 s timeout ([`lib/redis-env.ts`](../lib/redis-env.ts)), and every caller falls back to Supabase or a plain push when Redis errors. The exception is the deferred sale-notification flush, which still throws so the cron retries. Free Upstash databases are archived when unused, so this can happen again.
+
+**Status:** Settled for the region and Redis. Reopens if Supabase moves region, or if the deferred items above become the slowest part again. How it works: [system](./SYSTEM.md#why-was-roogo-web-slow-and-what-keeps-it-fast-2026-11-28).
+
+### Public « demandes spécifiques » form at /demande — 2026-11-28
+
+**Decision:** Anyone can send a structured search request from roogobf.com/demande without an account. It lands in « Appels à biens » as a new status `new` (« À trier ») with `source = 'site'`, not visible to owners or agents. Staff tap « Je m’en occupe » (draft), « Pas sérieux, fermer », or complete the commission and open it as before.
+
+**Why:** from 2026-11-29 the team (Ablassé) stops taking search requests by phone at all hours; he announces the link in a live on Sunday 29 Nov. Reusing `property_requests` keeps the Studio « Préparer dans le Studio » path, the team task list and owner/agent responses working on the same record.
+
+**Ruled out / alternatives:** a separate intake table (a second list for the team to watch, and a copy step before the Studio or owners can use it); asking for an account (the people calling are not app users, many are in the diaspora). Spam, the reason the 2026-10-30 decision kept the form staff-only, is handled by a honeypot, rate limits per IP and per WhatsApp number, and the separate « À trier » status.
+
+**Status:** Approved by Salif on 2026-11-28: he ran migration 114 on production the same evening. This reverses point 2 (« pas de formulaire public ») of the 2026-10-30 vault decision « Ventes sans vérifications et demandes dans le Studio ». The 5 000 FCFA search deposit mentioned on 2026-11-28 is not built: its terms are not confirmed.
+
 ### TikTok panel: no preset choices, for the audit — 2026-11-25
 
 **Decision:** The approval panel starts empty again: no privacy level chosen, comments, duos, collages and « Contenu commercial » off. Salif picks each one on every TikTok post. This reverses the pre-filled defaults of [#125](https://github.com/saliftankoano/roogo-web/pull/125), decided the same morning.

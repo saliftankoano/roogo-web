@@ -87,7 +87,16 @@ export type CacheStore = {
 };
 
 export const CLERK_ACCOUNTS_CACHE_KEY = "team-goals:clerk-accounts:v1";
+/** How long a reading counts as fresh. */
 export const CLERK_ACCOUNTS_TTL_SECONDS = 600;
+/**
+ * How long the shared cache keeps a reading. Past the fresh window the old
+ * reading is still served at once and a new one is read after the response
+ * (see `defer`), so no page waits for Clerk's user list.
+ */
+export const CLERK_ACCOUNTS_KEEP_SECONDS = 86400;
+/** While a background refresh runs, this instance does not start another. */
+const REFRESH_HOLD_MS = 60000;
 
 function isAccounts(value: unknown): value is ClerkAccounts {
   const v = value as ClerkAccounts | null;
@@ -102,15 +111,39 @@ export function resetClerkAccountsMemory() {
   memory.until = 0;
 }
 
+/** Runs a task after the response has been sent (Next.js `after`). */
+export type Defer = (task: () => Promise<void>) => void;
+
+async function readAndStore(list: ListClerkUsers, store: CacheStore | null, nowMs: number): Promise<ClerkAccounts> {
+  const fresh = await collectClerkAccounts(list, new Date(nowMs));
+  memory.value = fresh;
+  memory.until = nowMs + CLERK_ACCOUNTS_TTL_SECONDS * 1000;
+  if (store) {
+    try {
+      await store.set(CLERK_ACCOUNTS_CACHE_KEY, JSON.stringify(fresh), { ex: CLERK_ACCOUNTS_KEEP_SECONDS });
+    } catch {
+      // The count is right even when it cannot be shared.
+    }
+  }
+  return fresh;
+}
+
 /**
- * The accounts, from the shared cache (10 minutes) when it is there, else
- * from this instance's memory, else from Clerk. A cache failure never blocks
- * the count: it falls back to reading Clerk.
+ * The accounts, from the shared cache when it is there, else from this
+ * instance's memory, else from Clerk. A cache failure never blocks the count:
+ * it falls back to reading Clerk.
+ *
+ * A reading is fresh for 10 minutes. With `defer`, an older cached reading is
+ * returned immediately and refreshed after the response, so the briefing
+ * never waits for the Clerk user list (it did on 2026-11-28: every account,
+ * 500 at a time, inside the page render). Without `defer`, or with nothing
+ * cached, Clerk is read before answering.
  */
 export async function cachedClerkAccounts(
   list: ListClerkUsers,
   store: CacheStore | null,
   nowMs = Date.now(),
+  defer?: Defer,
 ): Promise<ClerkAccounts> {
   if (memory.value && memory.until > nowMs) return memory.value;
   if (store) {
@@ -118,25 +151,31 @@ export async function cachedClerkAccounts(
       const hit = await store.get(CLERK_ACCOUNTS_CACHE_KEY);
       const parsed = typeof hit === "string" ? JSON.parse(hit) : hit;
       if (isAccounts(parsed)) {
-        memory.value = parsed;
-        memory.until = nowMs + CLERK_ACCOUNTS_TTL_SECONDS * 1000;
-        return parsed;
+        const readMs = Date.parse(parsed.readAt);
+        const ageMs = Number.isFinite(readMs) ? nowMs - readMs : Infinity;
+        if (ageMs <= CLERK_ACCOUNTS_TTL_SECONDS * 1000) {
+          memory.value = parsed;
+          memory.until = readMs + CLERK_ACCOUNTS_TTL_SECONDS * 1000;
+          return parsed;
+        }
+        if (defer) {
+          memory.value = parsed;
+          memory.until = nowMs + REFRESH_HOLD_MS;
+          defer(async () => {
+            try {
+              await readAndStore(list, store, Date.now());
+            } catch {
+              // The next request tries again once the hold has passed.
+            }
+          });
+          return parsed;
+        }
       }
     } catch {
       // Unreachable cache: read Clerk.
     }
   }
-  const fresh = await collectClerkAccounts(list, new Date(nowMs));
-  memory.value = fresh;
-  memory.until = nowMs + CLERK_ACCOUNTS_TTL_SECONDS * 1000;
-  if (store) {
-    try {
-      await store.set(CLERK_ACCOUNTS_CACHE_KEY, JSON.stringify(fresh), { ex: CLERK_ACCOUNTS_TTL_SECONDS });
-    } catch {
-      // The count is right even when it cannot be shared.
-    }
-  }
-  return fresh;
+  return readAndStore(list, store, nowMs);
 }
 
 /** « Comptes Clerk » vs « Fiches Roogo »: the line that makes a sync gap visible. */

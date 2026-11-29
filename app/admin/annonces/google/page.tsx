@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentClerkUser } from "@/lib/current-clerk-user";
 import { staffLevelCan } from "@/lib/staff-access";
 import { staffLevelFromMetadata } from "@/lib/staff-access-server";
 import { getListingHealth } from "@/lib/listing-health-server";
@@ -34,7 +34,7 @@ function formatDate(value: string | null | undefined) {
 // Every live listing with the quality minimum and Google's latest answer
 // (daily check, /api/cron/listing-index-check). Problems first.
 export default async function ListingsOnGooglePage() {
-  const user = await currentUser();
+  const user = await currentClerkUser();
   if (!staffLevelCan(staffLevelFromMetadata(user?.publicMetadata), "listings.view")) {
     redirect("/admin");
   }

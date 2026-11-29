@@ -1,4 +1,4 @@
-import { currentUser } from "@clerk/nextjs/server";
+import { currentClerkUser } from "@/lib/current-clerk-user";
 import { AccessTabs } from "@/components/admin/access/AccessTabs";
 import { urbanist } from "@/components/admin/team/font";
 import { CreamBackdrop } from "@/components/admin/team/ui";
@@ -10,7 +10,7 @@ export const metadata = { title: "Accès" };
 // « Accès »: « Qui peut faire quoi » for every staff member (this route), and
 // « Niveaux et invitations » (/admin/acces/niveaux) for team.manage only.
 export default async function AccessLayout({ children }: { children: React.ReactNode }) {
-  const user = await currentUser();
+  const user = await currentClerkUser();
   const canManageLevels = staffLevelCan(staffLevelFromMetadata(user?.publicMetadata), "team.manage");
   return (
     <div className={`${urbanist.className} mx-auto flex w-full max-w-[1200px] flex-col gap-6`}>
