@@ -6,6 +6,10 @@ What shipped, when. One line each, newest first. The _why_ lives in
 
 Unreleased work, including the ROO-20 draft PRs, is tracked in [ROADMAP.md](./ROADMAP.md). Do not infer a release from local validation or preview deployment.
 
+## 2026-11-28
+
+- **Public « demande spécifique » form** (web, branch `feat/demandes-specifiques-v2`, not merged, migration 114 not run): roogobf.com/demande (also /demandes, /je-cherche) asks in 5 short steps, without an account: louer or acheter, type, chambres and salons, ville and quartiers (several) and zones to avoid, budget (per month or total), when, must-haves (goudron, ONEA, SONABEL, compteur, cour unique...), documents and cash readiness for a purchase, for whom and from where (diaspora), name, WhatsApp, when to call. Requests arrive in « Appels à biens » as « À trier » with every field one per line, WhatsApp and call buttons, and a team task « N demandes du site à trier ». [Decision](./DECISIONS.md#public--demandes-spécifiques--form-at-demande--2026-11-28).
+
 ## 2026-11-25
 
 - **Publier: WhatsApp message kept whole** (web, branch `fix/whatsapp-handoff-message`, not live yet, no migration): Salif saw the WhatsApp desktop app keep only the Drive link. « Envoyer sur WhatsApp » now also copies the full message to the clipboard, and a new « Copier le message » button does the copy alone. The emoji drawn as « ? » are only on WhatsApp's own « Share on WhatsApp » preview page; the message passed on is intact (checked).

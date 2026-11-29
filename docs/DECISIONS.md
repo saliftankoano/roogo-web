@@ -5,6 +5,16 @@ out. Newest first. For what shipped and when, see
 [`CHANGELOG.md`](./CHANGELOG.md); for how things work, see
 [`SYSTEM.md`](./SYSTEM.md).
 
+### Public « demandes spécifiques » form at /demande — 2026-11-28
+
+**Decision:** Anyone can send a structured search request from roogobf.com/demande without an account. It lands in « Appels à biens » as a new status `new` (« À trier ») with `source = 'site'`, not visible to owners or agents. Staff tap « Je m’en occupe » (draft), « Pas sérieux, fermer », or complete the commission and open it as before.
+
+**Why:** from 2026-11-29 the team (Ablassé) stops taking search requests by phone at all hours; he announces the link in a live on Sunday 29 Nov. Reusing `property_requests` keeps the Studio « Préparer dans le Studio » path, the team task list and owner/agent responses working on the same record.
+
+**Ruled out / alternatives:** a separate intake table (a second list for the team to watch, and a copy step before the Studio or owners can use it); asking for an account (the people calling are not app users, many are in the diaspora). Spam, the reason the 2026-10-30 decision kept the form staff-only, is handled by a honeypot, rate limits per IP and per WhatsApp number, and the separate « À trier » status.
+
+**Status:** Proposed in PR `feat/demandes-specifiques-v2`, needs migration 114 and Salif's approval. It reverses point 2 of the vault decision « Ventes sans vérifications et demandes dans le Studio » (2026-10-30, « Pas de formulaire public ») once merged. The 5 000 FCFA search deposit mentioned on 2026-11-28 is not built: its terms are not confirmed.
+
 ### TikTok panel: no preset choices, for the audit — 2026-11-25
 
 **Decision:** The approval panel starts empty again: no privacy level chosen, comments, duos, collages and « Contenu commercial » off. Salif picks each one on every TikTok post. This reverses the pre-filled defaults of [#125](https://github.com/saliftankoano/roogo-web/pull/125), decided the same morning.

@@ -382,6 +382,18 @@ const pendingEditsQueue = queueSource({
   href: "/admin/modifications",
 });
 
+// Public « demandes spécifiques » from roogobf.com/demande (migration 114),
+// waiting in « Appels à biens » with status 'new' until someone sorts them.
+const siteRequestsQueue = queueSource({
+  id: "site_property_requests",
+  table: "property_requests",
+  status: "new",
+  dateColumn: "created_at",
+  kindLabel: "Demande de bien",
+  title: (n) => (n > 1 ? `${n} demandes du site à trier` : "1 demande du site à trier"),
+  href: "/admin/demandes-de-biens?etat=new",
+});
+
 // Rental open-house slots from today to Saturday. Slots have no staff field,
 // so they are always "Sans responsable" until someone is given one.
 const openHouseSlots: TaskSource = {
@@ -504,6 +516,7 @@ export const TASK_SOURCES: TaskSource[] = [
   ownershipQueue,
   identityQueue,
   pendingEditsQueue,
+  siteRequestsQueue,
   openHouseSlots,
 ];
 

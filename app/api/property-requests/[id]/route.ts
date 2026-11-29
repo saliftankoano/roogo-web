@@ -6,6 +6,7 @@ import {
   OWN_RESPONSE_COLUMNS,
   PUBLIC_REQUEST_COLUMNS,
   propertyRequestSchema,
+  siteRequestEditSchema,
   matchesResponseTransaction,
   type PropertyResponse,
   type PropertyRequest,
@@ -86,12 +87,29 @@ export async function PUT(req: Request, context: Context) {
     if (!z.uuid().safeParse(id).success)
       return errorResponse("Appel introuvable.", 404, req);
     const body = await req.json().catch(() => null);
-    const parsed = propertyRequestSchema.safeParse(body);
+    // A request from the site (migration 114) may stay without commission
+    // until it is opened to owners and agents. select("*") keeps this
+    // working before the migration (no source column: a staff request).
+    const { data: current, error: currentError } = await supabaseAdmin
+      .from("property_requests")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle<PropertyRequest>();
+    if (currentError) throw currentError;
+    if (!current) return errorResponse("Appel introuvable.", 404, req);
+    const parsed = (
+      current.source === "site" ? siteRequestEditSchema : propertyRequestSchema
+    ).safeParse(body);
     const version = z.iso
       .datetime({ offset: true })
       .safeParse(body?.updated_at);
     if (!parsed.success || !version.success)
-      return errorResponse("Vérifiez les champs de l'appel.", 400, req);
+      return errorResponse(
+        (!parsed.success && parsed.error.issues[0]?.message) ||
+          "Vérifiez les champs de l'appel.",
+        400,
+        req,
+      );
     const { data, error } = await supabaseAdmin
       .from("property_requests")
       .update(parsed.data)
