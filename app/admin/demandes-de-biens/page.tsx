@@ -35,6 +35,16 @@ import {
   SiteRequestDetails,
   hasSearchDetails,
 } from "@/components/demande/SiteRequestDetails";
+import {
+  ScorePill,
+  SeriousnessScore,
+} from "@/components/demande/SeriousnessScore";
+import {
+  SCORE_BANDS,
+  SCORE_BAND_ORDER,
+  compareByScore,
+  requestScore,
+} from "@/lib/demande-score";
 
 const money = (n: number) => `${n.toLocaleString("fr-FR")} FCFA`;
 const statusLabels = {
@@ -771,10 +781,16 @@ export default function PropertyRequestsPage() {
   };
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  // /admin/demandes-de-biens?etat=new opens on « À trier » (team task link).
+  // Score band of site requests (« À appeler aujourd'hui »...).
+  const [bandFilter, setBandFilter] = useState("all");
+  // /admin/demandes-de-biens?etat=new opens on « À trier » (team task link),
+  // &priorite=today on the requests to call today.
   useEffect(() => {
-    const etat = new URLSearchParams(window.location.search).get("etat");
+    const params = new URLSearchParams(window.location.search);
+    const etat = params.get("etat");
     if (etat && etat in statusLabels) setFilter(etat);
+    const priorite = params.get("priorite");
+    if (priorite && priorite in SCORE_BANDS) setBandFilter(priorite);
   }, []);
   const [triaging, setTriaging] = useState(false);
   const [triageError, setTriageError] = useState("");
@@ -863,13 +879,21 @@ export default function PropertyRequestsPage() {
     void load();
     setRevision((n) => n + 1);
   };
+  // « À trier » and a chosen band list site requests by score, highest
+  // first; other views keep the newest first.
+  const byScore = filter === "new" || bandFilter !== "all";
   const visible = requests.filter(
     (r) =>
       (filter === "all" || r.status === filter) &&
+      (bandFilter === "all" || requestScore(r)?.band === bandFilter) &&
       `${r.title} ${r.city} ${r.neighborhood} ${r.customer_name} ${r.customer_whatsapp ?? ""} ${(r.neighborhoods ?? []).join(" ")}`
         .toLocaleLowerCase()
         .includes(search.toLocaleLowerCase()),
   );
+  if (byScore) visible.sort(compareByScore);
+  const callToday = requests.filter(
+    (r) => r.status === "new" && requestScore(r)?.band === "today",
+  ).length;
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -906,8 +930,9 @@ export default function PropertyRequestsPage() {
           </button>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {[
+          [callToday, "À appeler aujourd’hui (70 et plus)"],
           [
             requests.filter((r) => r.status === "new").length,
             "À trier, du site",
@@ -980,6 +1005,22 @@ export default function PropertyRequestsPage() {
               ))}
             </select>
           </label>
+          <label className="mt-3 block text-sm font-bold">
+            Priorité (demandes du site)
+            <select
+              value={bandFilter}
+              onChange={(e) => setBandFilter(e.target.value)}
+              className={fieldClass}
+            >
+              <option value="all">Toutes</option>
+              {SCORE_BAND_ORDER.map((band) => (
+                <option value={band} key={band}>
+                  {SCORE_BANDS[band].label} ({SCORE_BANDS[band].min}
+                  {band === "today" ? " et plus" : band === "week" ? " à 69" : " à 39"})
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="mt-4 space-y-2">
             {loading && (
               <p role="status" className="text-sm text-neutral-500">
@@ -1006,7 +1047,13 @@ export default function PropertyRequestsPage() {
                   {request.source === "site" ? " · du site" : ""} ·{" "}
                   {request.response_count || 0} réponse(s)
                 </span>
-                <span className="mt-1 block font-bold">{request.title}</span>
+                <span className="mt-1 flex items-start justify-between gap-2">
+                  <span className="font-bold">{request.title}</span>
+                  {(() => {
+                    const score = requestScore(request);
+                    return score ? <ScorePill score={score} /> : null;
+                  })()}
+                </span>
                 <span className="mt-1 block text-sm text-neutral-500">
                   {request.neighborhoods?.[0] || request.city} ·{" "}
                   {money(request.budget_max)}
@@ -1086,6 +1133,10 @@ export default function PropertyRequestsPage() {
                     )}
                   </div>
                 )}
+                {(() => {
+                  const score = requestScore(detail.request);
+                  return score ? <SeriousnessScore score={score} /> : null;
+                })()}
                 {hasSearchDetails(detail.request) ? (
                   <SiteRequestDetails request={detail.request} />
                 ) : (
