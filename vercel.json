@@ -52,5 +52,5 @@
       "schedule": "*/10 * * * *"
     }
   ],
-  "ignoreCommand": "node scripts/vercel-ignore-build.cjs"
+  "ignoreCommand": "node scripts/vercel-ignore-build.mjs"
 }

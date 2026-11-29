@@ -1,10 +1,11 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { mkdtempSync, mkdirSync, writeFileSync, rmSync, renameSync } = require('node:fs');
-const { tmpdir } = require('node:os');
-const { join } = require('node:path');
-const { execFileSync, spawnSync } = require('node:child_process');
-const script = join(__dirname, 'vercel-ignore-build.cjs');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, renameSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync, spawnSync } from 'node:child_process';
+const script = fileURLToPath(new URL('./vercel-ignore-build.mjs', import.meta.url));
 
 test('deployment decisions preserve code, content, redeploys, and unknown history', () => {
   const repo = mkdtempSync(join(tmpdir(), 'vercel-ignore-'));

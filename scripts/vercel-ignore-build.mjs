@@ -1,5 +1,5 @@
 // Vercel's Ignored Build Step: 0 skips; 1 builds. Unknown history always builds.
-const { execFileSync } = require("node:child_process");
+import { execFileSync } from "node:child_process";
 
 function main() {
   const previous = process.env.VERCEL_GIT_PREVIOUS_SHA;
