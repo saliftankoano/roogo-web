@@ -182,6 +182,7 @@ export type PropertyRequest = Omit<
   business_activity?: string | null;
   documents_expected?: string[];
   funds_ready?: string | null;
+  rent_advance?: string | null;
   searcher_for?: string | null;
   searcher_location?: string | null;
   searcher_country?: string | null;
