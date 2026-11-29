@@ -45,6 +45,10 @@ import {
   compareByScore,
   requestScore,
 } from "@/lib/demande-score";
+import {
+  RequestMatches,
+  matchCountLabel,
+} from "@/components/demande/RequestMatches";
 
 const money = (n: number) => `${n.toLocaleString("fr-FR")} FCFA`;
 const statusLabels = {
@@ -1059,6 +1063,11 @@ export default function PropertyRequestsPage() {
                   {money(request.budget_max)}
                   {request.listing_type === "louer" ? "/mois" : ""}
                 </span>
+                {!!request.match_count && (
+                  <span className="mt-1 block text-sm font-bold text-primary">
+                    {matchCountLabel(request.match_count)}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -1137,6 +1146,12 @@ export default function PropertyRequestsPage() {
                   const score = requestScore(detail.request);
                   return score ? <SeriousnessScore score={score} /> : null;
                 })()}
+                {detail.request.source === "site" && (
+                  <RequestMatches
+                    requestId={detail.request.id}
+                    onChanged={refresh}
+                  />
+                )}
                 {hasSearchDetails(detail.request) ? (
                   <SiteRequestDetails request={detail.request} />
                 ) : (
