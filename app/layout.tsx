@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { ClerkProvider } from "@clerk/nextjs";
 import { frFR } from "@clerk/localizations";
 import "./globals.css";
@@ -24,14 +24,21 @@ import { AppMotionProvider } from "@/components/motion/AppMotionProvider";
 const metaPixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const googleAnalyticsId = "G-3N95N2MY2F";
 
-const geistSans = Geist({
+// Fonts ship with the app (app/fonts, latin subset, variable weight) since
+// 2026-11-29: next/font/google failed the production build when Google
+// served the files under a new « /l/font?kit=…&skey=… » address.
+const geistSans = localFont({
+  src: "./fonts/geist-latin.woff2",
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  weight: "100 900",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: "100 900",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
