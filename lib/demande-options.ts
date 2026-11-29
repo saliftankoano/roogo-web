@@ -100,6 +100,15 @@ export const FUNDS_READY_LABELS: Record<FundsReady, string> = {
   later: "Plus tard",
 };
 
+/** Rentals only: months of rent the person can pay up front (avance). */
+export const RENT_ADVANCE_VALUES = ["one", "two", "three_plus"] as const;
+export type RentAdvance = (typeof RENT_ADVANCE_VALUES)[number];
+export const RENT_ADVANCE_LABELS: Record<RentAdvance, string> = {
+  one: "1 mois",
+  two: "2 mois",
+  three_plus: "3 mois ou plus",
+};
+
 export const COURTYARD_VALUES = ["unique", "commune", "any"] as const;
 export type Courtyard = (typeof COURTYARD_VALUES)[number];
 export const COURTYARD_LABELS: Record<Courtyard, string> = {

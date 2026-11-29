@@ -3,6 +3,7 @@ import {
   COURTYARD_LABELS,
   DOCUMENT_LABELS,
   FUNDS_READY_LABELS,
+  RENT_ADVANCE_LABELS,
   MOVE_IN_LABELS,
   MUST_HAVE_LABELS,
   SEARCHER_FOR_LABELS,
@@ -76,6 +77,7 @@ export function SiteRequestDetails({ request }: { request: PropertyRequest }) {
           </Row>
           <Row term={isBuy ? "Achat prévu" : "Entrée prévue"}>{label(MOVE_IN_LABELS, request.move_in)}</Row>
           <Row term="Argent prêt">{isBuy ? label(FUNDS_READY_LABELS, request.funds_ready) : null}</Row>
+          <Row term="Avance possible">{isBuy ? null : label(RENT_ADVANCE_LABELS, request.rent_advance)}</Row>
           <Row term="Cour">{label(COURTYARD_LABELS, request.courtyard)}</Row>
           <Row term="Indispensable">
             {request.must_haves?.length

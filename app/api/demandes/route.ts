@@ -65,11 +65,17 @@ export async function POST(req: Request) {
     }
 
     const row = toPropertyRequestRow(parsed.data);
-    const { data, error } = await supabaseAdmin
-      .from("property_requests")
-      .insert(row)
-      .select("id")
-      .single();
+    const insert = (values: Record<string, unknown>) =>
+      supabaseAdmin.from("property_requests").insert(values).select("id").single();
+    let { data, error } = await insert(row);
+    // Until migration 116 runs, rent_advance does not exist yet: save the
+    // request without it rather than refusing it.
+    if (error && MISSING_MIGRATION_CODES.has(error.code) && /rent_advance/.test(error.message ?? "")) {
+      console.warn("POST /api/demandes: rent_advance missing (migration 116 not applied), saved without it");
+      const { rent_advance: _skipped, ...withoutAdvance } = row;
+      void _skipped;
+      ({ data, error } = await insert(withoutAdvance));
+    }
 
     if (error) {
       if (MISSING_MIGRATION_CODES.has(error.code)) {
@@ -81,6 +87,7 @@ export async function POST(req: Request) {
       }
       throw new Error(`insert failed: ${error.code} ${error.message}`);
     }
+    if (!data) throw new Error("insert returned no row");
 
     await captureServerEvent(`demande:${data.id}`, "property_request_site_submitted", {
       listing_type: row.listing_type,

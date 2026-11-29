@@ -14,6 +14,8 @@ import {
   DOCUMENT_VALUES,
   FUNDS_READY_LABELS,
   FUNDS_READY_VALUES,
+  RENT_ADVANCE_LABELS,
+  RENT_ADVANCE_VALUES,
   MOVE_IN_LABELS,
   MOVE_IN_VALUES,
   OUAGA_QUARTIERS,
@@ -51,6 +53,7 @@ type Form = {
   budget: string;
   move_in: string;
   funds_ready: string;
+  rent_advance: string;
   must_haves: string[];
   courtyard: string;
   documents_expected: string[];
@@ -79,6 +82,7 @@ const EMPTY: Form = {
   budget: "",
   move_in: "",
   funds_ready: "",
+  rent_advance: "",
   must_haves: [],
   courtyard: "",
   documents_expected: [],
@@ -285,6 +289,7 @@ function validate(step: number, f: Form): Errors {
     else if (n > limits.max) e.budget = "Ce montant semble trop élevé. Vérifiez les zéros.";
     if (!f.move_in) e.move_in = "Dites-nous quand.";
     if (buy && !f.funds_ready) e.funds_ready = "Choisissez une réponse.";
+    if (!buy && !f.rent_advance) e.rent_advance = "Choisissez une réponse.";
   }
   if (step === 3) {
     if (buy && !f.documents_expected.length) e.documents_expected = "Choisissez au moins une réponse.";
@@ -314,6 +319,7 @@ const FIELD_STEP: Record<string, number> = {
   budget_max: 2,
   move_in: 2,
   funds_ready: 2,
+  rent_advance: 2,
   documents_expected: 3,
   must_haves: 3,
   courtyard: 3,
@@ -428,6 +434,7 @@ export function DemandeForm() {
           budget_max: Number(digits(form.budget)),
           move_in: form.move_in,
           funds_ready: buy ? form.funds_ready || null : null,
+          rent_advance: buy ? null : form.rent_advance || null,
           must_haves: form.must_haves,
           courtyard: asksCourtyard(form.listing_type || "louer", form.property_type) ? form.courtyard || "any" : null,
           documents_expected: buy ? form.documents_expected : [],
@@ -772,6 +779,22 @@ export function DemandeForm() {
                     {FUNDS_READY_VALUES.map((v) => (
                       <Chip key={v} selected={form.funds_ready === v} onClick={() => set("funds_ready", v)}>
                         {FUNDS_READY_LABELS[v]}
+                      </Chip>
+                    ))}
+                  </div>
+                </Question>
+              )}
+              {!buy && (
+                <Question
+                  id="rent_advance"
+                  label="Combien de mois d'avance pouvez-vous payer ?"
+                  hint="Le loyer payé d'avance à la signature."
+                  error={errors.rent_advance}
+                >
+                  <div className="flex flex-wrap gap-2">
+                    {RENT_ADVANCE_VALUES.map((v) => (
+                      <Chip key={v} selected={form.rent_advance === v} onClick={() => set("rent_advance", v)}>
+                        {RENT_ADVANCE_LABELS[v]}
                       </Chip>
                     ))}
                   </div>

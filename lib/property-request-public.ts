@@ -9,6 +9,7 @@ import {
   DOCUMENT_LABELS,
   DOCUMENT_VALUES,
   FUNDS_READY_VALUES,
+  RENT_ADVANCE_VALUES,
   MOVE_IN_LABELS,
   MOVE_IN_VALUES,
   MUST_HAVE_LABELS,
@@ -57,6 +58,7 @@ export const publicDemandeSchema = z
     budget_max: z.number({ message: "Indiquez votre budget." }).int().positive(),
     move_in: z.enum(MOVE_IN_VALUES, { message: "Dites-nous quand." }),
     funds_ready: z.enum(FUNDS_READY_VALUES).nullable().default(null),
+    rent_advance: z.enum(RENT_ADVANCE_VALUES).nullable().default(null),
     must_haves: z.array(z.enum(MUST_HAVE_VALUES as [string, ...string[]])).max(15).default([]),
     courtyard: z.enum(COURTYARD_VALUES).nullable().default(null),
     documents_expected: z.array(z.enum(DOCUMENT_VALUES)).max(DOCUMENT_VALUES.length).default([]),
@@ -104,6 +106,9 @@ export const publicDemandeSchema = z
             ? `Le loyer doit être entre ${formatFcfa(limits.min)} et ${formatFcfa(limits.max)} par mois.`
             : `Le budget doit être d'au moins ${formatFcfa(limits.min)}.`,
       });
+    }
+    if (v.listing_type === "louer" && !v.rent_advance) {
+      ctx.addIssue({ code: "custom", path: ["rent_advance"], message: "Combien de mois d'avance pouvez-vous payer ?" });
     }
     if (v.listing_type === "vendre") {
       if (!v.funds_ready)
@@ -204,6 +209,7 @@ export function toPropertyRequestRow(input: PublicDemande) {
     business_activity: activity || null,
     move_in: input.move_in,
     funds_ready: isBuy ? input.funds_ready : null,
+    rent_advance: isBuy ? null : input.rent_advance,
     must_haves: mustHaves,
     courtyard,
     documents_expected: documents,
