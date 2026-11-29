@@ -136,17 +136,17 @@ export const STAFF_CAPABILITY_MATRIX: Record<StaffCapability, LevelList> = {
   // founder changes (PRD « Objectif d'appels quotidien » 2.1 and 2.6).
   "callGoals.manage": [F],
   "team.manage": [F, D],
-  // « Suivi de la demande »: requests added up by day and week. Fondateur and
-  // Directeur by level; anyone else only when given it one by one
-  // (GRANTABLE_CAPABILITIES; PRD « Suivi de la demande », approved 2026-11-29).
-  "demand.view": [F, D],
+  // « Suivi de la demande »: requests added up by day and week, counts only.
+  // Every staff member (Salif, 2026-11-29: « let everyone as staff see
+  // demandes »; replaces the per-person access of the PRD).
+  "demand.view": [F, D, A, C, S, L],
 };
 
 /**
  * Capabilities the Fondateur or a Directeur can give to one person, on top of
  * that person's level. Stored as Clerk publicMetadata.staffGrants.
  */
-export const GRANTABLE_CAPABILITIES: readonly StaffCapability[] = ["demand.view"];
+export const GRANTABLE_CAPABILITIES: readonly StaffCapability[] = [];
 
 /** The grants that count: known, grantable capabilities only. */
 export function parseStaffGrants(value: unknown): StaffCapability[] {
