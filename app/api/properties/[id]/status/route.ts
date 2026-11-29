@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { notifyRentersOfNewMatchingProperty } from "@/lib/matching-property-notifications";
+import { recordSiteRequestMatchesSafely } from "@/lib/demande-matching-server";
 import { notifyUserWithTemplate } from "@/lib/push-notifications";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getStaffOrFounder, userCan } from "@/lib/api-auth";
@@ -298,6 +299,8 @@ export async function PATCH(
       await notifyRentersOfNewMatchingProperty(propertyId).catch((notifyError) => {
         console.error("New matching property notification failed:", notifyError);
       });
+      // Site requests (« Appels à biens »): record the matches for staff.
+      await recordSiteRequestMatchesSafely(propertyId);
     }
 
     return NextResponse.json({ success: true });
