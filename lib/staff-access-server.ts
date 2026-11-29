@@ -4,8 +4,9 @@ import { currentClerkUser } from "@/lib/current-clerk-user";
 import {
   type EffectiveStaffLevel,
   type StaffCapability,
+  parseStaffGrants,
   resolveStaffLevel,
-  staffLevelCan,
+  staffCan,
   staffLevelsEnforced,
 } from "@/lib/staff-access";
 
@@ -24,6 +25,11 @@ export function staffLevelFromMetadata(
   );
 }
 
+/** Personal grants on top of the level (Clerk publicMetadata.staffGrants). */
+export function staffGrantsFromMetadata(metadata: MetadataLike): StaffCapability[] {
+  return parseStaffGrants(metadata?.staffGrants);
+}
+
 /** The level of a row in public.users, which mirrors the Clerk metadata. */
 export function staffLevelFromUserRow(
   user: { user_type?: string | null; staff_level?: string | null } | null,
@@ -39,7 +45,7 @@ export function userRowCan(
   user: { user_type?: string | null; staff_level?: string | null } | null,
   capability: StaffCapability,
 ): boolean {
-  return staffLevelCan(staffLevelFromUserRow(user), capability);
+  return staffCan(staffLevelFromUserRow(user), capability);
 }
 
 export function insufficientLevelResponse() {
@@ -67,7 +73,8 @@ export async function requireClerkStaffCapability(
   }
   const clerkUser = await currentClerkUser();
   const level = staffLevelFromMetadata(clerkUser?.publicMetadata);
-  if (!level || !staffLevelCan(level, capability)) {
+  const grants = staffGrantsFromMetadata(clerkUser?.publicMetadata);
+  if (!level || !staffCan(level, capability, grants)) {
     return { error: insufficientLevelResponse() };
   }
   return { clerkUserId: userId, level };

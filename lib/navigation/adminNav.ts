@@ -117,6 +117,16 @@ const moreNavItems: AdminNavItem[] = [
     icon: HouseLineIcon,
     needs: ["listings.view"],
   },
+  // Requests added up by day and week (PRD approved 2026-11-29).
+  {
+    type: "link",
+    label: "Suivi de la demande",
+    section: OPS,
+    href: "/admin/suivi-demande",
+    id: "admin-nav-demand",
+    icon: ChartLineUpIcon,
+    needs: ["demand.view"],
+  },
   {
     type: "link",
     label: "Candidatures",

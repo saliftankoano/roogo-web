@@ -80,7 +80,8 @@ export type StaffCapability =
   | "social.inbox"
   | "prospects.call"
   | "callGoals.manage"
-  | "team.manage";
+  | "team.manage"
+  | "demand.view";
 
 type LevelList = readonly EffectiveStaffLevel[];
 
@@ -135,7 +136,62 @@ export const STAFF_CAPABILITY_MATRIX: Record<StaffCapability, LevelList> = {
   // founder changes (PRD « Objectif d'appels quotidien » 2.1 and 2.6).
   "callGoals.manage": [F],
   "team.manage": [F, D],
+  // « Suivi de la demande »: requests added up by day and week. Fondateur and
+  // Directeur by level; anyone else only when given it one by one
+  // (GRANTABLE_CAPABILITIES; PRD « Suivi de la demande », approved 2026-11-29).
+  "demand.view": [F, D],
 };
+
+/**
+ * Capabilities the Fondateur or a Directeur can give to one person, on top of
+ * that person's level. Stored as Clerk publicMetadata.staffGrants.
+ */
+export const GRANTABLE_CAPABILITIES: readonly StaffCapability[] = ["demand.view"];
+
+/** The grants that count: known, grantable capabilities only. */
+export function parseStaffGrants(value: unknown): StaffCapability[] {
+  if (!Array.isArray(value)) return [];
+  return GRANTABLE_CAPABILITIES.filter((c) => value.includes(c));
+}
+
+/** Level first, then a personal grant (staff accounts only). */
+export function staffCan(
+  level: EffectiveStaffLevel | null,
+  capability: StaffCapability,
+  grants: readonly StaffCapability[] = [],
+): boolean {
+  if (staffLevelCan(level, capability)) return true;
+  return !!level && GRANTABLE_CAPABILITIES.includes(capability) && grants.includes(capability);
+}
+
+/** Every capability a person holds (level plus grants), for the browser. */
+export function capabilitiesForAccess(
+  level: EffectiveStaffLevel | null,
+  grants: readonly StaffCapability[] = [],
+): StaffCapability[] {
+  if (!level) return [];
+  return (Object.keys(STAFF_CAPABILITY_MATRIX) as StaffCapability[]).filter((c) =>
+    staffCan(level, c, grants),
+  );
+}
+
+/**
+ * Who may give or remove a personal grant: the Fondateur or a Directeur, never
+ * to themselves, and only to someone whose level does not already hold it.
+ */
+export function canGrantCapability(params: {
+  actorLevel: EffectiveStaffLevel | null;
+  actorUserId: string;
+  targetUserId: string;
+  targetLevel: EffectiveStaffLevel | null;
+  capability: StaffCapability;
+}): boolean {
+  const { actorLevel, actorUserId, targetUserId, targetLevel, capability } = params;
+  if (!GRANTABLE_CAPABILITIES.includes(capability)) return false;
+  if (actorLevel !== "founder" && actorLevel !== "director") return false;
+  if (!targetLevel || targetUserId === actorUserId) return false;
+  return !staffLevelCan(targetLevel, capability);
+}
 
 export function isStaffLevel(value: unknown): value is StaffLevel {
   return (

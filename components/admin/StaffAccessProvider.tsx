@@ -5,7 +5,8 @@ import { useUser } from "@clerk/nextjs";
 import {
   type EffectiveStaffLevel,
   type StaffCapability,
-  capabilitiesForLevel,
+  capabilitiesForAccess,
+  parseStaffGrants,
   resolveStaffLevel,
 } from "@/lib/staff-access";
 
@@ -15,8 +16,11 @@ export type StaffAccess = {
   canAny: (capabilities: readonly StaffCapability[]) => boolean;
 };
 
-function buildAccess(level: EffectiveStaffLevel | null): StaffAccess {
-  const held = new Set(capabilitiesForLevel(level));
+function buildAccess(
+  level: EffectiveStaffLevel | null,
+  grants: readonly StaffCapability[] = [],
+): StaffAccess {
+  const held = new Set(capabilitiesForAccess(level, grants));
   return {
     level,
     can: (capability) => held.has(capability),
@@ -33,12 +37,16 @@ const StaffAccessContext = createContext<StaffAccess | null>(null);
  */
 export function StaffAccessProvider({
   level,
+  grants = [],
   children,
 }: {
   level: EffectiveStaffLevel | null;
+  grants?: StaffCapability[];
   children: ReactNode;
 }) {
-  const access = useMemo(() => buildAccess(level), [level]);
+  const grantsKey = grants.join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const access = useMemo(() => buildAccess(level, grants), [level, grantsKey]);
   return (
     <StaffAccessContext.Provider value={access}>
       {children}
@@ -66,6 +74,10 @@ export function useStaffAccess(): StaffAccess {
       ),
     [metadata?.userType, metadata?.user_type, metadata?.staffLevel],
   );
-  const fallback = useMemo(() => buildAccess(fallbackLevel), [fallbackLevel]);
+  const fallbackGrants = parseStaffGrants(metadata?.staffGrants).join(",");
+  const fallback = useMemo(
+    () => buildAccess(fallbackLevel, fallbackGrants ? (fallbackGrants.split(",") as StaffCapability[]) : []),
+    [fallbackLevel, fallbackGrants],
+  );
   return provided ?? fallback;
 }
