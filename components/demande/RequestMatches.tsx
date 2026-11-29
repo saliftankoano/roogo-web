@@ -152,7 +152,7 @@ export function RequestMatches({
     return (
       <section className="mt-5" aria-label="Biens qui correspondent">
         <p className="text-sm text-neutral-500">
-          Les correspondances avec les annonces arrivent bientôt (migration 119
+          Les correspondances avec les annonces arrivent bientôt (migration 118
           à lancer).
         </p>
       </section>

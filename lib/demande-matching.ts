@@ -285,7 +285,7 @@ export function publicListingUrl(property: { id: string; slug?: string | null })
 }
 
 /**
- * The matches table or the new columns are missing (migration 119 not run
+ * The matches table or the new columns are missing (migration 118 not run
  * yet): Postgres 42P01/42703, PostgREST PGRST205/PGRST204.
  */
 export function isMissingSchema(error: unknown) {

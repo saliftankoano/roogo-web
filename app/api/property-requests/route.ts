@@ -36,7 +36,7 @@ export async function GET(req: Request) {
         .select("*, property_request_responses(count)")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      // Listings that fit each site request (migration 119). Before it runs
+      // Listings that fit each site request (migration 118). Before it runs
       // the table is missing and every count stays 0.
       const matchCounts = new Map<string, number>();
       const { data: matches, error: matchError } = await supabaseAdmin

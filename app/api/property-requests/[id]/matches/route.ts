@@ -58,7 +58,7 @@ type PropertyRow = {
 };
 
 const NOT_READY =
-  "Les correspondances ne sont pas encore activées (migration 119 à lancer).";
+  "Les correspondances ne sont pas encore activées (migration 118 à lancer).";
 
 async function loadRequest(id: string) {
   return supabaseAdmin

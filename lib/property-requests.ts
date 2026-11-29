@@ -200,7 +200,7 @@ export type PropertyRequest = Omit<
   customer_contact?: string;
   internal_notes?: string;
   response_count?: number;
-  // Migration 119: listings that fit this site request (staff list only).
+  // Migration 118: listings that fit this site request (staff list only).
   match_count?: number;
   my_response?: PropertyResponse | null;
 };

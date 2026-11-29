@@ -1,10 +1,9 @@
--- 119: free alert when a property fits a request from roogobf.com/demande.
+-- 118: free alert when a property fits a request from roogobf.com/demande.
 -- Vault PRD « Alerte gratuite quand un bien correspond à la demande »,
 -- approved by Salif on 2026-11-29 (version 1: 2.1, 2.2, 2.4, 2.5, 2.6).
 --
 -- NOT EXECUTED. Run it only after Salif approves.
--- Depends on 114_public_property_requests (run 2026-11-28). 118 is taken by a
--- parallel branch.
+-- Depends on 114_public_property_requests (run 2026-11-28).
 --
 -- Why: when a listing goes online, every site request it fits is recorded
 -- here (exact rules in lib/demande-matching.ts). Staff see « N biens

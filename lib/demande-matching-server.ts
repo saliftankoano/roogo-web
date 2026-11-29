@@ -8,7 +8,7 @@ import {
 
 // Server side of the free alert (rules in lib/demande-matching.ts). Runs when
 // a listing goes online, next to notifyRentersOfNewMatchingProperty. Never
-// throws to the caller's flow on a missing migration: before 119 runs it
+// throws to the caller's flow on a missing migration: before 118 runs it
 // returns { recorded: 0, skipped: true }.
 
 export const MATCH_PROPERTY_COLUMNS =
