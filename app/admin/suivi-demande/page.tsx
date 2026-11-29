@@ -41,13 +41,12 @@ import {
   type Group,
   type SupplyRow,
 } from "@/lib/demand-insights";
-import { DemandAccess } from "./DemandAccess";
 
 // « Suivi de la demande »: what people ask for, today and this week, next to
 // what Roogo has online. Counts only; each number opens the requests behind
 // it in « Appels à biens ». PRD approved by Salif on 2026-11-29.
 
-type View = "jour" | "semaine" | "tendance" | "acces";
+type View = "jour" | "semaine" | "tendance";
 
 const KNOWN = OUAGA_QUARTIERS as readonly string[];
 
@@ -510,9 +509,8 @@ function TrendView({ rows, thisWeek }: { rows: DemandRow[]; thisWeek: string }) 
 }
 
 export default function SuiviDemandePage() {
-  const { can, level } = useStaffAccess();
+  const { can } = useStaffAccess();
   const allowed = can("demand.view");
-  const manages = level === "founder" || level === "director";
   const [data, setData] = useState<{ today: string; requests: DemandRow[]; supply: SupplyRow[] } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -546,7 +544,6 @@ export default function SuiviDemandePage() {
     return (
       <div className="py-20 text-center">
         <p className="text-lg font-bold">Vous n&apos;avez pas accès au suivi de la demande.</p>
-        <p className="mt-1 text-sm text-neutral-500">Le Fondateur ou le Directeur peut vous le donner.</p>
       </div>
     );
   }
@@ -556,7 +553,6 @@ export default function SuiviDemandePage() {
     { id: "jour", label: "Aujourd'hui" },
     { id: "semaine", label: "Cette semaine" },
     { id: "tendance", label: "Tendance" },
-    ...(manages ? [{ id: "acces" as View, label: "Accès" }] : []),
   ];
 
   return (
@@ -590,12 +586,10 @@ export default function SuiviDemandePage() {
             </button>
           ))}
         </nav>
-        {view !== "acces" && (
-          <label className="flex items-center gap-2 text-sm text-neutral-600">
-            <input type="checkbox" checked={includeStaff} onChange={(e) => setIncludeStaff(e.target.checked)} className="h-4 w-4 accent-primary" />
-            Inclure les demandes saisies par l&apos;équipe
-          </label>
-        )}
+        <label className="flex items-center gap-2 text-sm text-neutral-600">
+          <input type="checkbox" checked={includeStaff} onChange={(e) => setIncludeStaff(e.target.checked)} className="h-4 w-4 accent-primary" />
+          Inclure les demandes saisies par l&apos;équipe
+        </label>
       </div>
 
       {error && (
@@ -606,9 +600,7 @@ export default function SuiviDemandePage() {
       {loading && !data && <p className="text-sm text-neutral-500">Chargement…</p>}
 
       <div className="rounded-3xl bg-white p-5 md:p-8">
-        {view === "acces" && manages ? (
-          <DemandAccess />
-        ) : data ? (
+        {data ? (
           view === "jour" ? (
             <DayView rows={rows} day={day} today={data.today} setDay={setDay} />
           ) : view === "semaine" ? (
