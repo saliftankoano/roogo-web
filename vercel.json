@@ -51,5 +51,6 @@
       "path": "/api/cron/social-inbox",
       "schedule": "*/10 * * * *"
     }
-  ]
+  ],
+  "ignoreCommand": "node scripts/vercel-ignore-build.cjs"
 }
