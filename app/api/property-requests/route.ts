@@ -11,6 +11,7 @@ import {
   requestJson,
   requestFailure,
 } from "@/lib/property-request-server";
+import { isMissingSchema } from "@/lib/demande-matching";
 
 export const OPTIONS = corsOptions;
 export async function GET(req: Request) {
@@ -35,11 +36,21 @@ export async function GET(req: Request) {
         .select("*, property_request_responses(count)")
         .order("created_at", { ascending: false });
       if (error) throw error;
+      // Listings that fit each site request (migration 118). Before it runs
+      // the table is missing and every count stays 0.
+      const matchCounts = new Map<string, number>();
+      const { data: matches, error: matchError } = await supabaseAdmin
+        .from("property_request_matches")
+        .select("request_id");
+      if (matchError && !isMissingSchema(matchError)) throw matchError;
+      for (const row of matches ?? [])
+        matchCounts.set(row.request_id, (matchCounts.get(row.request_id) ?? 0) + 1);
       return requestJson(req, {
         requests: (data || []).map(
           ({ property_request_responses, ...request }) => ({
             ...request,
             response_count: property_request_responses?.[0]?.count ?? 0,
+            match_count: matchCounts.get(request.id) ?? 0,
           }),
         ),
       });

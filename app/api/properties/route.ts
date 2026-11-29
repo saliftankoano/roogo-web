@@ -39,6 +39,7 @@ import {
   validateReferralForUser,
 } from "@/lib/referrals";
 import { notifyRentersOfNewMatchingProperty } from "@/lib/matching-property-notifications";
+import { recordSiteRequestMatchesSafely } from "@/lib/demande-matching-server";
 import { translatePropertyIfNeeded } from "@/lib/property-translations";
 import { isValidStoredPhone } from "@/lib/phone";
 import { sanitizeForStorage } from "@/lib/text-sanitize";
@@ -431,6 +432,8 @@ export async function POST(req: Request) {
             console.error("New matching property notification failed:", error);
           },
         );
+        // Site requests (« Appels à biens »): record the matches for staff.
+        await recordSiteRequestMatchesSafely(String(property.id));
       }
     };
 
