@@ -17,7 +17,7 @@
 //
 // No runtime imports: the test loads this file directly with Node.
 
-export const LAST_REVIEWED = "2026-11-22";
+export const LAST_REVIEWED = "2026-11-29";
 
 export type Level = "fondateur" | "directeur" | "assistant" | "conseillere" | "stagiaire";
 
@@ -83,12 +83,12 @@ export const LEVEL_CARDS: LevelCard[] = [
  * (the "legacy" level of lib/staff-access.ts); once it is on, it acts as
  * Conseiller(ère). The test checks LEGACY_MISSING against the code.
  */
-export const LEGACY_MISSING = ["callGoals.manage", "finances.view", "listings.publishWithoutSaleChecks", "settings.manage", "studio.moderateGlossary", "team.manage"];
+export const LEGACY_MISSING = ["callGoals.manage", "demand.view", "finances.view", "listings.publishWithoutSaleChecks", "settings.manage", "studio.moderateGlossary", "team.manage"];
 
 export const UNLEVELED = {
   title: "Compte staff sans niveau",
   whileOff:
-    "Tant que l’interrupteur des niveaux (STAFF_LEVELS_ENFORCED) n’est pas activé sur le serveur, un compte staff sans niveau garde l’accès d’avant les niveaux : tout sauf Finances, Paramètres, l’onglet Niveaux et invitations et la mise en ligne d’une vente sans vérifications. Les colonnes ci-dessous s’appliquent dès qu’une personne a un niveau.",
+    "Tant que l’interrupteur des niveaux (STAFF_LEVELS_ENFORCED) n’est pas activé sur le serveur, un compte staff sans niveau garde l’accès d’avant les niveaux : tout sauf Finances, le Suivi de la demande (sauf accès donné), Paramètres, l’onglet Niveaux et invitations et la mise en ligne d’une vente sans vérifications. Les colonnes ci-dessous s’appliquent dès qu’une personne a un niveau.",
   whenOn:
     "L’interrupteur des niveaux est activé : un compte staff sans niveau a les droits d’un(e) Conseiller(ère).",
 };
@@ -812,6 +812,26 @@ export const AREAS: Area[] = [
         enforcedBy: ["serveur"],
         files: ["app/api/property-requests/route.ts", "app/api/property-requests/[id]/route.ts"],
         titleMatters: false,
+      },
+      {
+        id: "demand-view",
+        action: "Voir le suivi de la demande (jour, semaine, tendance)",
+        detail: "Des chiffres seulement, sans nom ni numéro. Les autres niveaux le voient si le Fondateur ou un Directeur leur donne l’accès, une personne à la fois.",
+        access: DIRECTOR_AND_FOUNDER,
+        notes: { assistant: "si l’accès lui est donné", conseillere: "si l’accès lui est donné", stagiaire: "si l’accès lui est donné" },
+        capability: "demand.view",
+        enforcedBy: ["serveur", "page", "menu"],
+        files: ["app/api/admin/suivi-demande/route.ts", "app/admin/suivi-demande/page.tsx", "lib/navigation/adminNav.ts"],
+        titleMatters: true,
+      },
+      {
+        id: "demand-grant",
+        action: "Donner ou retirer l’accès au suivi de la demande à une personne",
+        detail: "Jamais à soi-même, et pas à quelqu’un qui l’a déjà par son niveau.",
+        access: DIRECTOR_AND_FOUNDER,
+        enforcedBy: ["serveur", "page"],
+        files: ["app/api/admin/suivi-demande/acces/route.ts", "lib/staff-access.ts"],
+        titleMatters: true,
       },
       {
         id: "visit-requests",

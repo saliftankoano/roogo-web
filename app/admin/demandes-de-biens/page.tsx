@@ -783,6 +783,9 @@ export default function PropertyRequestsPage() {
   const [filter, setFilter] = useState("all");
   // Score band of site requests (« À appeler aujourd'hui »...).
   const [bandFilter, setBandFilter] = useState("all");
+  // ?ids=<8-char id prefixes>&suivi=<label>: exactly the requests behind one
+  // number of « Suivi de la demande ».
+  const [idsFilter, setIdsFilter] = useState<{ ids: string[]; label: string } | null>(null);
   // /admin/demandes-de-biens?etat=new opens on « À trier » (team task link),
   // &priorite=today on the requests to call today.
   useEffect(() => {
@@ -791,6 +794,11 @@ export default function PropertyRequestsPage() {
     if (etat && etat in statusLabels) setFilter(etat);
     const priorite = params.get("priorite");
     if (priorite && priorite in SCORE_BANDS) setBandFilter(priorite);
+    const ids = (params.get("ids") ?? "")
+      .split(",")
+      .map((id) => id.trim().toLowerCase())
+      .filter((id) => /^[0-9a-f-]{4,36}$/.test(id));
+    if (ids.length) setIdsFilter({ ids, label: params.get("suivi") ?? "" });
   }, []);
   const [triaging, setTriaging] = useState(false);
   const [triageError, setTriageError] = useState("");
@@ -884,6 +892,7 @@ export default function PropertyRequestsPage() {
   const byScore = filter === "new" || bandFilter !== "all";
   const visible = requests.filter(
     (r) =>
+      (!idsFilter || idsFilter.ids.some((id) => r.id.toLowerCase().startsWith(id))) &&
       (filter === "all" || r.status === filter) &&
       (bandFilter === "all" || requestScore(r)?.band === bandFilter) &&
       `${r.title} ${r.city} ${r.neighborhood} ${r.customer_name} ${r.customer_whatsapp ?? ""} ${(r.neighborhoods ?? []).join(" ")}`
@@ -980,6 +989,25 @@ export default function PropertyRequestsPage() {
       )}
       <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className={panelClass}>
+          {idsFilter && (
+            <div className="mb-4">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Suivi de la demande</p>
+              <p className="mt-1 text-sm font-bold text-neutral-900">
+                {idsFilter.ids.length} demande{idsFilter.ids.length > 1 ? "s" : ""}
+                {idsFilter.label ? ` : ${idsFilter.label}` : ""}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIdsFilter(null);
+                  window.history.replaceState(null, "", window.location.pathname);
+                }}
+                className="mt-1 text-sm font-bold text-primary underline-offset-2 hover:underline"
+              >
+                Tout afficher
+              </button>
+            </div>
+          )}
           <label className="text-sm font-bold">
             Rechercher
             <input

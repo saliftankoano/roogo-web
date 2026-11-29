@@ -11,7 +11,7 @@ import {
 import { DashboardMotionFrame } from "@/components/motion/DashboardMotionFrame";
 import { AdminContent } from "@/components/admin/AdminContent";
 import { StaffAccessProvider } from "@/components/admin/StaffAccessProvider";
-import { staffLevelFromMetadata } from "@/lib/staff-access-server";
+import { staffGrantsFromMetadata, staffLevelFromMetadata } from "@/lib/staff-access-server";
 
 export const metadata: Metadata = {
   title: "Administration | Roogo",
@@ -40,9 +40,10 @@ export default async function AdminLayout({
   }
 
   const level = staffLevelFromMetadata(user?.publicMetadata);
+  const grants = staffGrantsFromMetadata(user?.publicMetadata);
 
   return (
-    <StaffAccessProvider level={level}>
+    <StaffAccessProvider level={level} grants={grants}>
       <div className="min-h-screen flex flex-col bg-neutral-50/50">
         <AdminNavbar />
         <AdminContent>
