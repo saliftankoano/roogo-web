@@ -27,7 +27,7 @@ import {
 } from "@/components/marketing/MarketingPrimitives";
 import { marketingAssets } from "@/components/marketing/assets";
 import { roogoMotion } from "@/lib/motion";
-import { JOB_ROLES, isApplicationOpen } from "@/lib/job-applications";
+import { JOB_ROLES, QUESTIONNAIRE_ROLES, isApplicationOpen } from "@/lib/job-applications";
 
 const hiringSignals = [
   "Opérations terrain et vérification des biens",
@@ -192,7 +192,28 @@ export default function CareersPage() {
               Postes ouverts
             </p>
             <div className="mt-5 divide-y divide-black/10 border-y border-black/10">
-              {Object.values(JOB_ROLES).map((role) => {
+              {Object.values(QUESTIONNAIRE_ROLES)
+                .filter((role) => isApplicationOpen(role))
+                .map((role) => (
+                  <Link
+                    key={role.slug}
+                    href={`/carrieres/postuler?poste=${role.slug}`}
+                    className="group flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <h2 className="text-2xl font-black md:text-3xl">{role.title}</h2>
+                      <p className="mt-1 text-sm font-semibold text-neutral-600">
+                        {role.contract}, {role.place}
+                      </p>
+                      <p className="mt-1 text-sm text-neutral-600">{role.pitch}</p>
+                    </div>
+                    <span className="inline-flex items-center gap-2 self-start rounded-full bg-primary px-6 py-3 text-sm font-black text-white transition group-hover:bg-primary-hover sm:self-center">
+                      Postuler
+                      <ArrowRightIcon size={18} weight="bold" />
+                    </span>
+                  </Link>
+                ))}
+              {Object.values(JOB_ROLES).filter((role) => isApplicationOpen(role)).map((role) => {
                 const open = isApplicationOpen(role);
                 return (
                   <Link

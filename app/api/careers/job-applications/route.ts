@@ -4,9 +4,14 @@ import { fetchPropertyById } from "@/lib/data";
 import {
   APPLICATIONS_CLOSED_MESSAGE,
   DUPLICATE_APPLICATION_MESSAGE,
+  QUESTIONNAIRE_DUPLICATE_MESSAGE,
   buildApplicationSchema,
+  buildQuestionnaireSchema,
   firstIssueMessage,
   getJobRole,
+  getQuestionnaireRole,
+  questionnaireReference,
+  type QuestionnaireRole,
   isApplicationOpen,
   isDuplicateApplicationError,
 } from "@/lib/job-applications";
@@ -25,6 +30,8 @@ import {
 // honeypot, role and deadline, rate limit per IP, validation, rate limit per
 // phone, duplicate (one per phone and role), files really uploaded, listing
 // shown is a sale listing, insert. Never logs the candidate's details.
+// Questionnaire roles (/carrieres/postuler, migration 115) take the same
+// checks without the video, the sales and the listing.
 export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -37,6 +44,9 @@ export async function POST(req: Request) {
     if (typeof body.website === "string" && body.website.trim() !== "") {
       return NextResponse.json({ success: true });
     }
+
+    const questionnaire = getQuestionnaireRole(typeof body.role === "string" ? body.role : null);
+    if (questionnaire) return await submitQuestionnaire(req, questionnaire, body);
 
     const role = getJobRole(typeof body.role === "string" ? body.role : null);
     if (!role) {
@@ -146,4 +156,80 @@ export async function POST(req: Request) {
       { status: 500 },
     );
   }
+}
+
+async function submitQuestionnaire(req: Request, role: QuestionnaireRole, body: Record<string, unknown>) {
+  if (!isApplicationOpen(role)) {
+    return NextResponse.json(
+      { success: false, error: `${APPLICATIONS_CLOSED_MESSAGE} Merci de votre intérêt pour Roogo.`, closed: true },
+      { status: 410 },
+    );
+  }
+
+  const ipLimit = await checkRateLimit(jobApplicationIpLimiter, requestIp(req));
+  if (!ipLimit.success) {
+    return NextResponse.json(
+      { success: false, error: "Trop de tentatives depuis cette connexion. Réessayez dans une heure." },
+      { status: 429, headers: ipLimit.headers },
+    );
+  }
+
+  const parsed = buildQuestionnaireSchema(role).safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { success: false, error: firstIssueMessage(parsed.error), field: parsed.error.issues[0]?.path.join(".") },
+      { status: 400 },
+    );
+  }
+  const input = parsed.data;
+
+  const phoneLimit = await checkRateLimit(jobApplicationPhoneLimiter, `${role.slug}:${input.phone}`);
+  if (!phoneLimit.success) {
+    return NextResponse.json(
+      { success: false, error: "Trop de tentatives avec ce numéro. Réessayez demain." },
+      { status: 429, headers: phoneLimit.headers },
+    );
+  }
+
+  const { data: existing, error: existingError } = await supabaseAdmin
+    .from("job_applications")
+    .select("id")
+    .eq("role_slug", role.slug)
+    .eq("phone", input.phone)
+    .limit(1);
+  if (existingError) throw new Error(`duplicate check failed: ${existingError.code} ${existingError.message}`);
+  if ((existing ?? []).length > 0) {
+    return NextResponse.json({ success: false, error: QUESTIONNAIRE_DUPLICATE_MESSAGE, duplicate: true }, { status: 409 });
+  }
+
+  if (input.cvPath && !(await storageObjectExists(input.cvPath))) {
+    return NextResponse.json(
+      { success: false, error: "Votre CV n'est pas arrivé jusqu'à nous. Envoyez-le à nouveau, ou retirez-le.", field: "cvPath" },
+      { status: 400 },
+    );
+  }
+
+  const { error: insertError } = await supabaseAdmin.from("job_applications").insert({
+    role_slug: role.slug,
+    form: "questionnaire",
+    full_name: input.fullName,
+    phone: input.phone,
+    quartier: input.quartier,
+    email: null,
+    cv_path: input.cvPath || null,
+    sales: [],
+    reference: questionnaireReference(role, input.answers),
+    answers: input.answers,
+    can_start_on_date: null,
+    consent_at: new Date().toISOString(),
+  });
+
+  if (insertError) {
+    if (isDuplicateApplicationError(insertError)) {
+      return NextResponse.json({ success: false, error: QUESTIONNAIRE_DUPLICATE_MESSAGE, duplicate: true }, { status: 409 });
+    }
+    throw new Error(`insert failed: ${insertError.code} ${insertError.message}`);
+  }
+
+  return NextResponse.json({ success: true });
 }

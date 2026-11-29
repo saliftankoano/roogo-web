@@ -6,6 +6,10 @@ What shipped, when. One line each, newest first. The _why_ lives in
 
 Unreleased work, including the ROO-20 draft PRs, is tracked in [ROADMAP.md](./ROADMAP.md). Do not infer a release from local validation or preview deployment.
 
+## 2026-11-28
+
+- **Candidature par questionnaire, deux postes** (web, branch `feat/candidature-deux-postes`, not live yet, **migration 115**): `/carrieres/postuler` replaces the video test for the two hires announced on 2026-11-29 (« Commercial(e) immobilier » and « Prospection visites 3D »). Candidates write on WhatsApp, the team sends the link, the candidate picks the role, gives name, WhatsApp and quartier, then 8 to 10 role questions (sales: proof of past sales or rentals in Ouaga, last deal, a reference, follow-up of « je vous reviens »; 3D: prospecting experience, getting a meeting with a hotel director, persistence, availability). CV optional, no video. A « Non » to the experience question stops that role. Stored in `job_applications` with `form = 'questionnaire'`; Admin › Recrutement switches between roles and shows the answers. No pay, commission or trial terms on the page (not approved).
+
 ## 2026-11-25
 
 - **Publier: WhatsApp message kept whole** (web, branch `fix/whatsapp-handoff-message`, not live yet, no migration): Salif saw the WhatsApp desktop app keep only the Drive link. « Envoyer sur WhatsApp » now also copies the full message to the clipboard, and a new « Copier le message » button does the copy alone. The emoji drawn as « ? » are only on WhatsApp's own « Share on WhatsApp » preview page; the message passed on is intact (checked).
