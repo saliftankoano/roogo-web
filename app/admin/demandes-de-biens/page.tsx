@@ -30,9 +30,19 @@ import {
   type PropertyRequestInput,
   type PropertyResponse,
 } from "@/lib/property-requests";
+import { propertyTypeLabel } from "@/lib/demande-options";
+import {
+  SiteRequestDetails,
+  hasSearchDetails,
+} from "@/components/demande/SiteRequestDetails";
 
 const money = (n: number) => `${n.toLocaleString("fr-FR")} FCFA`;
-const statusLabels = { draft: "Brouillon", open: "Ouvert", closed: "Fermé" };
+const statusLabels = {
+  new: "À trier",
+  draft: "Brouillon",
+  open: "Ouvert",
+  closed: "Fermé",
+};
 const fieldClass =
   "mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-primary focus:ring-1 focus:ring-primary";
 const panelClass = "rounded-3xl border border-neutral-200 bg-white p-5 md:p-6";
@@ -86,6 +96,10 @@ function RequestForm({
   }));
   const [notice, setNotice] = useState("");
   const listingType = model.draft.listing_type;
+  // A request from the site (migration 114) can stay without commission
+  // until it is opened to owners and agents.
+  const fromSite = request?.source === "site";
+  const commissionRequired = !fromSite || model.draft.status === "open";
   const receiveLatest = useCallback((incoming: PropertyRequest) => {
     setModel((current) => {
       if (
@@ -149,8 +163,14 @@ function RequestForm({
       budget_max: Number(value("budget_max")),
       min_area: optionalNumber("min_area"),
       min_bedrooms: optionalNumber("min_bedrooms"),
-      commission_rate: Number(value("commission_rate")),
-      commission_terms: value("commission_terms"),
+      commission_rate:
+        fromSite && value("commission_rate") === ""
+          ? null
+          : Number(value("commission_rate")),
+      commission_terms:
+        fromSite && value("commission_terms").trim() === ""
+          ? null
+          : value("commission_terms"),
       customer_name: value("customer_name"),
       customer_contact: value("customer_contact"),
       internal_notes: value("internal_notes"),
@@ -243,7 +263,9 @@ function RequestForm({
             className={fieldClass}
           >
             {PROPERTY_REQUEST_TYPES.map((type) => (
-              <option key={type}>{type}</option>
+              <option key={type} value={type}>
+                {propertyTypeLabel(type)}
+              </option>
             ))}
           </select>
         </label>
@@ -282,11 +304,11 @@ function RequestForm({
             pas de commission d’apport.
           </p>
           <label className="mt-3 block text-sm font-bold">
-            Commission (%) *
+            Commission (%){commissionRequired ? " *" : ""}
             <input
               name="commission_rate"
               type="number"
-              required
+              required={commissionRequired}
               min="0.01"
               max="100"
               step="0.01"
@@ -296,10 +318,10 @@ function RequestForm({
             />
           </label>
           <label className="mt-3 block text-sm font-bold">
-            Conditions de commission *
+            Conditions de commission{commissionRequired ? " *" : ""}
             <textarea
               name="commission_terms"
-              required
+              required={commissionRequired}
               minLength={20}
               maxLength={3000}
               rows={3}
@@ -749,6 +771,52 @@ export default function PropertyRequestsPage() {
   };
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  // /admin/demandes-de-biens?etat=new opens on « À trier » (team task link).
+  useEffect(() => {
+    const etat = new URLSearchParams(window.location.search).get("etat");
+    if (etat && etat in statusLabels) setFilter(etat);
+  }, []);
+  const [triaging, setTriaging] = useState(false);
+  const [triageError, setTriageError] = useState("");
+  // One tap from « À trier »: keep it to work on (draft) or close it.
+  async function triage(request: PropertyRequest, status: "draft" | "closed") {
+    setTriaging(true);
+    setTriageError("");
+    try {
+      await api<{ request: PropertyRequest }>(
+        `/api/property-requests/${request.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            title: request.title,
+            description: request.description,
+            listing_type: request.listing_type,
+            property_type: request.property_type,
+            city: request.city,
+            neighborhood: request.neighborhood,
+            budget_min: request.budget_min,
+            budget_max: request.budget_max,
+            min_area: request.min_area,
+            min_bedrooms: request.min_bedrooms,
+            commission_rate: request.commission_rate,
+            commission_terms: request.commission_terms,
+            customer_name: request.customer_name,
+            customer_contact: request.customer_contact,
+            internal_notes: request.internal_notes ?? "",
+            status,
+            updated_at: request.updated_at,
+          }),
+        },
+      );
+      refresh();
+    } catch (e) {
+      setTriageError(
+        e instanceof Error ? e.message : "Enregistrement impossible.",
+      );
+    } finally {
+      setTriaging(false);
+    }
+  }
   const [responseFilter, setResponseFilter] = useState("all");
   const [revision, setRevision] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, ResponseDraft>>({});
@@ -798,7 +866,7 @@ export default function PropertyRequestsPage() {
   const visible = requests.filter(
     (r) =>
       (filter === "all" || r.status === filter) &&
-      `${r.title} ${r.city} ${r.neighborhood} ${r.customer_name}`
+      `${r.title} ${r.city} ${r.neighborhood} ${r.customer_name} ${r.customer_whatsapp ?? ""} ${(r.neighborhoods ?? []).join(" ")}`
         .toLocaleLowerCase()
         .includes(search.toLocaleLowerCase()),
   );
@@ -838,8 +906,12 @@ export default function PropertyRequestsPage() {
           </button>
         </div>
       )}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
+          [
+            requests.filter((r) => r.status === "new").length,
+            "À trier, du site",
+          ],
           [
             requests.filter((r) => r.status === "open").length,
             "Appels ouverts",
@@ -930,12 +1002,14 @@ export default function PropertyRequestsPage() {
                 className={`w-full rounded-2xl border p-4 text-left ${selectedId === request.id ? "border-primary bg-orange-50" : "border-neutral-200 hover:bg-neutral-50"}`}
               >
                 <span className="text-xs font-bold text-primary">
-                  {statusLabels[request.status]} · {request.response_count || 0}{" "}
-                  réponse(s)
+                  {statusLabels[request.status]}
+                  {request.source === "site" ? " · du site" : ""} ·{" "}
+                  {request.response_count || 0} réponse(s)
                 </span>
                 <span className="mt-1 block font-bold">{request.title}</span>
                 <span className="mt-1 block text-sm text-neutral-500">
-                  {request.city} · {money(request.budget_max)}
+                  {request.neighborhoods?.[0] || request.city} ·{" "}
+                  {money(request.budget_max)}
                   {request.listing_type === "louer" ? "/mois" : ""}
                 </span>
               </button>
@@ -957,7 +1031,7 @@ export default function PropertyRequestsPage() {
           {detail && (
             <>
               <div className={panelClass}>
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-bold text-primary">
                       {statusLabels[detail.request.status]} ·{" "}
@@ -988,36 +1062,66 @@ export default function PropertyRequestsPage() {
                     </Button>
                   </div>
                 </div>
-                <p className="mt-3 whitespace-pre-wrap text-sm">
-                  {detail.request.description}
-                </p>
-                <p className="mt-3 text-sm font-bold">
-                  {detail.request.property_type} · {detail.request.city}{" "}
-                  {detail.request.neighborhood} ·{" "}
-                  {detail.request.budget_min
-                    ? `${money(detail.request.budget_min)} – `
-                    : "Jusqu’à "}
-                  {money(detail.request.budget_max)}
-                </p>
-                <p className="mt-1 text-sm text-neutral-500">
-                  {detail.request.min_area !== null
-                    ? `${detail.request.min_area} m² minimum`
-                    : "Surface libre"}{" "}
-                  ·{" "}
-                  {detail.request.min_bedrooms !== null
-                    ? `${detail.request.min_bedrooms} chambres minimum`
-                    : "Chambres libres"}
-                </p>
-                <div className="mt-4 rounded-2xl bg-neutral-50 p-4 text-sm">
-                  <p className="font-bold">Client · réservé à l’équipe</p>
-                  <p>
-                    {detail.request.customer_name} ·{" "}
-                    {detail.request.customer_contact}
-                  </p>
-                  <p className="mt-2 whitespace-pre-wrap text-neutral-600">
-                    {detail.request.internal_notes}
-                  </p>
-                </div>
+                {detail.request.status === "new" && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => triage(detail.request, "draft")}
+                      disabled={triaging}
+                    >
+                      Je m’en occupe
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => triage(detail.request, "closed")}
+                      disabled={triaging}
+                    >
+                      Pas sérieux, fermer
+                    </Button>
+                    {triageError && (
+                      <p role="alert" className="text-sm text-red-700">
+                        {triageError}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {hasSearchDetails(detail.request) ? (
+                  <SiteRequestDetails request={detail.request} />
+                ) : (
+                  <>
+                    <p className="mt-3 whitespace-pre-wrap text-sm">
+                      {detail.request.description}
+                    </p>
+                    <p className="mt-3 text-sm font-bold">
+                      {propertyTypeLabel(detail.request.property_type)} ·{" "}
+                      {detail.request.city} {detail.request.neighborhood} ·{" "}
+                      {detail.request.budget_min
+                        ? `${money(detail.request.budget_min)} – `
+                        : "Jusqu’à "}
+                      {money(detail.request.budget_max)}
+                    </p>
+                    <p className="mt-1 text-sm text-neutral-500">
+                      {detail.request.min_area !== null
+                        ? `${detail.request.min_area} m² minimum`
+                        : "Surface libre"}{" "}
+                      ·{" "}
+                      {detail.request.min_bedrooms !== null
+                        ? `${detail.request.min_bedrooms} chambres minimum`
+                        : "Chambres libres"}
+                    </p>
+                    <div className="mt-4 rounded-2xl bg-neutral-50 p-4 text-sm">
+                      <p className="font-bold">Client · réservé à l’équipe</p>
+                      <p>
+                        {detail.request.customer_name} ·{" "}
+                        {detail.request.customer_contact}
+                      </p>
+                      <p className="mt-2 whitespace-pre-wrap text-neutral-600">
+                        {detail.request.internal_notes}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-black">
@@ -1039,9 +1143,11 @@ export default function PropertyRequestsPage() {
               </div>
               {!detail.responses.length && (
                 <p className={panelClass}>
-                  {detail.request.status === "draft"
-                    ? "Publiez cet appel pour le rendre visible dans l’application."
-                    : "Les propositions apparaîtront ici dès qu’un agent ou propriétaire répondra."}
+                  {detail.request.status === "new"
+                    ? "Demande reçue du site. Elle n’est pas visible dans l’application tant qu’elle n’est pas ouverte."
+                    : detail.request.status === "draft"
+                      ? "Publiez cet appel pour le rendre visible dans l’application."
+                      : "Les propositions apparaîtront ici dès qu’un agent ou propriétaire répondra."}
                 </p>
               )}
               {detail.responses

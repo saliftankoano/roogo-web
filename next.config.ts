@@ -87,6 +87,9 @@ const nextConfig: NextConfig = {
         destination: "/", // Or a dedicated page if it existed, for now back to home
         permanent: false,
       },
+      // Short link said aloud on lives: /demande. Common variants land there too.
+      { source: "/demandes", destination: "/demande", permanent: false },
+      { source: "/je-cherche", destination: "/demande", permanent: false },
       // Old routes redirects for backwards compatibility
       {
         source: "/location",

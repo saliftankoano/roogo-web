@@ -15,6 +15,10 @@ Unreleased work, including the ROO-20 draft PRs, is tracked in [ROADMAP.md](./RO
 
 - **New production Redis** (Vercel storage by Salif with Claude, no code, no migration): the old Upstash stores `roogo` and `roogo-stash` had been archived by Upstash for inactivity, so `KV_REST_API_URL` pointed at a host that no longer existed and every Redis call waited about 4.3 s before failing (rate limiting off, the `flush-sale-notifications` cron failing, up to 12 s on Accueil with a cold goals cache). Both were deleted; `roogo-redis-fra` (Upstash for Redis, free plan, Frankfurt) is connected to Production and Preview as `KV_REST_API_*`, and production was redeployed. Verified: the app writes to it, no more `ENOTFOUND` in the logs.
 
+## 2026-11-28
+
+- **Public « demande spécifique » form** (web, branch `feat/demandes-specifiques-v2`, migration 114 run on production 2026-11-28): roogobf.com/demande (also /demandes, /je-cherche) asks in 5 short steps, without an account: louer or acheter, type, chambres and salons, ville and quartiers (several) and zones to avoid, budget (per month or total), when, must-haves (goudron, ONEA, SONABEL, compteur, cour unique...), documents and cash readiness for a purchase, for whom and from where (diaspora), name, WhatsApp, when to call. Requests arrive in « Appels à biens » as « À trier » with every field one per line, WhatsApp and call buttons, and a team task « N demandes du site à trier ». [Decision](./DECISIONS.md#public--demandes-spécifiques--form-at-demande--2026-11-28).
+
 ## 2026-11-25
 
 - **Publier: WhatsApp message kept whole** (web, branch `fix/whatsapp-handoff-message`, not live yet, no migration): Salif saw the WhatsApp desktop app keep only the Drive link. « Envoyer sur WhatsApp » now also copies the full message to the clipboard, and a new « Copier le message » button does the copy alone. The emoji drawn as « ? » are only on WhatsApp's own « Share on WhatsApp » preview page; the message passed on is intact (checked).
