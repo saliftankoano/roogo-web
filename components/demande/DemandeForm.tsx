@@ -299,7 +299,7 @@ function validate(step: number, f: Form): Errors {
     if (!f.searcher_location) e.searcher_location = "Choisissez une réponse.";
     if (f.searcher_location === "abroad" && f.searcher_country.trim().length < 2)
       e.searcher_country = "Dans quel pays vivez-vous ?";
-    if (f.customer_name.trim().length < 2) e.customer_name = "Indiquez votre nom.";
+    if (f.customer_name.trim().length < 2) e.customer_name = "Indiquez votre nom et prénom.";
     if (!normalizePhone(f.whatsapp))
       e.whatsapp = "Numéro invalide. Exemple : 70 12 34 56, ou +33 6 12 34 56 78 hors du Burkina.";
     if (f.call_phone.trim() && !normalizePhone(f.call_phone)) e.call_phone = "Numéro invalide.";
@@ -915,7 +915,7 @@ export function DemandeForm() {
               <div className="mt-8">
                 <TextLine
                   id="customer_name"
-                  label="Votre nom"
+                  label="Nom et prénom"
                   maxLength={80}
                   autoComplete="name"
                   value={form.customer_name}

@@ -65,7 +65,7 @@ export const publicDemandeSchema = z
     searcher_for: z.enum(SEARCHER_FOR_VALUES, { message: "Dites-nous pour qui." }),
     searcher_location: z.enum(SEARCHER_LOCATION_VALUES, { message: "Dites-nous où vous vivez." }),
     searcher_country: z.string().trim().max(80).default(""),
-    customer_name: z.string({ message: "Indiquez votre nom." }).trim().min(2, "Indiquez votre nom.").max(80, "Nom trop long."),
+    customer_name: z.string({ message: "Indiquez votre nom et prénom." }).trim().min(2, "Indiquez votre nom et prénom.").max(80, "Nom trop long."),
     whatsapp: phone("Numéro WhatsApp invalide. Exemple : 70 12 34 56, ou +33 6 12 34 56 78."),
     call_phone: z
       .string()
