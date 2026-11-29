@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStaffOrFounder } from "@/lib/api-auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { getJobRole, isApplicationStatus } from "@/lib/job-applications";
+import { getAnyJobRole, isApplicationStatus } from "@/lib/job-applications";
 
 // Staff review list for one role (Fondateur and Directeur: "talent.manage").
 // Newest first, optional status filter, plus the count per status.
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     }
 
     const url = new URL(req.url);
-    const role = getJobRole(url.searchParams.get("role"));
+    const role = getAnyJobRole(url.searchParams.get("role"));
     if (!role) {
       return NextResponse.json({ success: false, error: "Offre inconnue." }, { status: 400 });
     }
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 
     let query = supabaseAdmin
       .from("job_applications")
-      .select("id, created_at, full_name, phone, quartier, status, video_path, video_url, sales, reviewed_at")
+      .select("id, created_at, full_name, phone, quartier, status, video_path, video_url, sales, answers, reviewed_at")
       .eq("role_slug", role.slug)
       .order("created_at", { ascending: false })
       .limit(500);
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
         {
           success: false,
           error: notMigrated
-            ? "La table des candidatures n'existe pas encore (migration 104 à exécuter)."
+            ? "La table des candidatures n'est pas prête (migrations 104 et 115 à exécuter)."
             : "Impossible de charger les candidatures.",
         },
         { status: notMigrated ? 503 : 500 },
@@ -59,6 +59,8 @@ export async function GET(req: Request) {
         status: row.status,
         hasVideo: Boolean(row.video_path || row.video_url),
         salesCount: Array.isArray(row.sales) ? row.sales.length : 0,
+        // Questionnaire roles: deals in the last 12 months (sales role) or visits a day (3D role).
+        dealsCount: typeof row.answers?.dealsCount === "string" ? Number(row.answers.dealsCount) : null,
         reviewedAt: row.reviewed_at,
       })),
       counts: byStatus,

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import {
   DUPLICATE_APPLICATION_MESSAGE,
-  getJobRole,
+  QUESTIONNAIRE_DUPLICATE_MESSAGE,
+  getAnyJobRole,
   normalizeBurkinaPhone,
 } from "@/lib/job-applications";
 import {
@@ -17,7 +18,7 @@ import {
 export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => ({}))) as { role?: string; phone?: string };
-    const role = getJobRole(body.role);
+    const role = getAnyJobRole(body.role);
     const phone = normalizeBurkinaPhone(body.phone);
     if (!role || !phone) {
       return NextResponse.json({ success: false, error: "Numéro WhatsApp invalide." }, { status: 400 });
@@ -48,7 +49,9 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       alreadyApplied,
-      ...(alreadyApplied ? { message: DUPLICATE_APPLICATION_MESSAGE } : {}),
+      ...(alreadyApplied
+        ? { message: role.form === "questionnaire" ? QUESTIONNAIRE_DUPLICATE_MESSAGE : DUPLICATE_APPLICATION_MESSAGE }
+        : {}),
     });
   } catch (error) {
     console.error("POST /api/careers/job-applications/check-phone:", error instanceof Error ? error.message : error);

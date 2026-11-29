@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr";
 import { Footer } from "@/components/Footer";
 import { JobApplicationFlow } from "@/components/carrieres/JobApplicationFlow";
 import { JobDeadlineBadge } from "@/components/carrieres/JobDeadlineBadge";
 import { urbanist } from "@/components/admin/team/font";
 import { fetchLatestSaleListingWithPhotos } from "@/lib/data";
-import { JOB_ROLES, getJobRole } from "@/lib/job-applications";
+import { JOB_ROLES, getJobRole, getQuestionnaireRole } from "@/lib/job-applications";
 import { toVideoTestListing } from "@/lib/job-applications-server";
 
 // Public job offer with its application form. Role facts, deadline and
@@ -33,7 +33,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function JobOfferPage({ params }: PageProps) {
-  const role = getJobRole((await params).role);
+  const slug = (await params).role;
+  // Questionnaire roles share one form: /carrieres/<slug> leads to it.
+  if (getQuestionnaireRole(slug)) redirect(`/carrieres/postuler?poste=${slug}`);
+  const role = getJobRole(slug);
   if (!role) notFound();
 
   const property = await fetchLatestSaleListingWithPhotos();

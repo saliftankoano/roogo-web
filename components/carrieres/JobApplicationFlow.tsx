@@ -41,7 +41,7 @@ import { useNow } from "./JobDeadlineBadge";
 // in this browser between steps and reloads, and is cleared once sent.
 
 type SaleDraft = { propertyType: string; quartier: string; price: string; year: string; buyerSource: string };
-type UploadedFile = { path: string; name: string; size: number };
+export type UploadedFile = { path: string; name: string; size: number };
 
 type Draft = {
   step: 1 | 2 | 3 | 4;
@@ -117,7 +117,7 @@ const formatMb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(bytes < 10 
 // Upload: signed URL from our API, then a PUT straight to Supabase Storage
 // with progress. The bucket checks type and size at PUT time (413 / 415).
 
-class UploadFailure extends Error {
+export class UploadFailure extends Error {
   constructor(message: string, readonly retryable: boolean) {
     super(message);
   }
@@ -130,7 +130,7 @@ function base64ToBlob(base64: string, type: string): Blob {
   return new Blob([out], { type });
 }
 
-async function prepareCv(file: File): Promise<{ blob: Blob; type: string; name: string }> {
+export async function prepareCv(file: File): Promise<{ blob: Blob; type: string; name: string }> {
   const mime = resolveUploadMime("cv", file.type, file.name);
   const isImage = (mime && mime.startsWith("image/")) || /\.(hei[cf]|jpe?g|png|webp)$/i.test(file.name) || file.type.startsWith("image/");
   if (mime === "application/pdf") return { blob: file, type: mime, name: file.name };
@@ -138,12 +138,12 @@ async function prepareCv(file: File): Promise<{ blob: Blob; type: string; name: 
   // Photos (HEIC included) are resized to 1920 px and re-encoded as JPEG.
   const compressed = await compressImageToBase64(file);
   if (compressed.ext !== "jpg") {
-    throw new UploadFailure("Cette photo ne peut pas être lue. Essaie une autre photo ou un PDF.", false);
+    throw new UploadFailure("Cette photo ne peut pas être lue. Essayez une autre photo ou un PDF.", false);
   }
   return { blob: base64ToBlob(compressed.data, "image/jpeg"), type: "image/jpeg", name: file.name.replace(/\.[^.]+$/, ".jpg") };
 }
 
-async function uploadFile(
+export async function uploadFile(
   slug: string,
   kind: UploadKind,
   blob: Blob,
@@ -158,7 +158,7 @@ async function uploadFile(
     body: JSON.stringify({ role: slug, kind, contentType: type, fileName, size: blob.size }),
     signal,
   }).catch(() => null);
-  if (!res) throw new UploadFailure("Pas de connexion. Vérifie ton réseau puis réessaie.", true);
+  if (!res) throw new UploadFailure("Pas de connexion. Vérifiez le réseau puis réessayez.", true);
   const body = (await res.json().catch(() => ({}))) as { signedUrl?: string; path?: string; contentType?: string; error?: string };
   if (!res.ok || !body.signedUrl || !body.path) {
     throw new UploadFailure(body.error ?? `Envoi refusé (${res.status}).`, res.status >= 500 || res.status === 429);
@@ -188,7 +188,7 @@ async function uploadFile(
   if (status === 415 || status === 400) {
     throw new UploadFailure("Format refusé. Vidéo MP4, MOV ou WebM ; CV en PDF ou photo.", false);
   }
-  throw new UploadFailure(`Envoi interrompu (${status}). Réessaie.`, true);
+  throw new UploadFailure(`Envoi interrompu (${status}). Réessayez.`, true);
 }
 
 function readVideoDuration(file: File): Promise<number | null> {
@@ -232,9 +232,9 @@ function ProgressBar({ fraction }: { fraction: number }) {
   );
 }
 
-type UploadState = { status: "idle" } | { status: "uploading"; fraction: number; name: string } | { status: "error"; message: string; retryable: boolean };
+export type UploadState = { status: "idle" } | { status: "uploading"; fraction: number; name: string } | { status: "error"; message: string; retryable: boolean };
 
-function FilePicker({
+export function FilePicker({
   kind,
   accept,
   uploaded,
@@ -292,7 +292,7 @@ function FilePicker({
             <SpinnerGapIcon size={18} className="animate-spin text-[#c96a2e]" />
             Envoi en cours, {Math.round(state.fraction * 100)} %
           </p>
-          <p className="mt-0.5 truncate text-xs text-neutral-500">{state.name}. Garde cette page ouverte.</p>
+          <p className="mt-0.5 truncate text-xs text-neutral-500">{state.name}. Gardez cette page ouverte.</p>
           <ProgressBar fraction={state.fraction} />
         </div>
       ) : (

@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import {
   APPLICATIONS_CLOSED_MESSAGE,
   buildUploadPath,
-  getJobRole,
+  getAnyJobRole,
   isApplicationOpen,
   resolveUploadMime,
   uploadSizeError,
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
       size?: number;
     };
 
-    const role = getJobRole(body.role);
+    const role = getAnyJobRole(body.role);
     if (!role) {
       return NextResponse.json({ success: false, error: "Offre introuvable." }, { status: 404 });
     }
@@ -39,7 +39,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: APPLICATIONS_CLOSED_MESSAGE, closed: true }, { status: 410 });
     }
 
-    const kind: UploadKind | null = body.kind === "cv" || body.kind === "video" ? body.kind : null;
+    // Questionnaire roles take an optional CV only, no video.
+    const kind: UploadKind | null =
+      body.kind === "cv" || (body.kind === "video" && role.form === "test-video") ? body.kind : null;
     if (!kind) {
       return NextResponse.json({ success: false, error: "Type de fichier inconnu." }, { status: 400 });
     }

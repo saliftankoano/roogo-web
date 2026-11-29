@@ -105,13 +105,15 @@ export type VideoTestListing = {
 
 export const APPLICATIONS_CLOSED_MESSAGE = "Les candidatures sont closes.";
 
-export function isApplicationOpen(role: JobRoleConfig, now: Date = new Date()): boolean {
-  return now.getTime() < Date.parse(role.closesAt);
+/** `closesAt: null` = open until the role is taken down. */
+export function isApplicationOpen(role: { closesAt: string | null }, now: Date = new Date()): boolean {
+  return role.closesAt === null || now.getTime() < Date.parse(role.closesAt);
 }
 
 export type TimeLeft = { closed: boolean; days: number; hours: number; minutes: number };
 
-export function timeLeft(role: JobRoleConfig, now: Date = new Date()): TimeLeft {
+export function timeLeft(role: { closesAt: string | null }, now: Date = new Date()): TimeLeft {
+  if (role.closesAt === null) return { closed: false, days: Infinity, hours: 0, minutes: 0 };
   const ms = Date.parse(role.closesAt) - now.getTime();
   if (ms <= 0) return { closed: true, days: 0, hours: 0, minutes: 0 };
   const totalMinutes = Math.ceil(ms / 60_000);
@@ -130,6 +132,7 @@ function plural(n: number, one: string, many: string) {
 /** « Il reste 6 jours et 4 heures », « Il reste 3 heures », « Il reste 12 minutes ». */
 export function formatTimeLeft(left: TimeLeft): string {
   if (left.closed) return APPLICATIONS_CLOSED_MESSAGE;
+  if (!Number.isFinite(left.days)) return "Candidatures ouvertes";
   if (left.days >= 1) {
     const days = `Il reste ${plural(left.days, "jour", "jours")}`;
     return left.hours > 0 ? `${days} et ${plural(left.hours, "heure", "heures")}` : days;
@@ -476,3 +479,495 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
 export function isApplicationStatus(value: unknown): value is ApplicationStatus {
   return typeof value === "string" && (APPLICATION_STATUSES as readonly string[]).includes(value);
 }
+
+// ---------------------------------------------------------------------------
+// Short questionnaire (since 2026-11-29). Candidates write to Roogo on
+// WhatsApp, the team answers with the link /carrieres/postuler, the candidate
+// picks a role, then answers 8 to 12 questions. No video, CV optional. Stored
+// in job_applications with form = 'questionnaire' (migration 115): the
+// answers go in `answers` ({questionId: value}), `sales` stays [], and the
+// reference, when given, is copied to `reference`.
+//
+// Pay, commission and trial terms are NOT stated: not approved yet.
+
+export type QuestionOption = { value: string; label: string };
+
+export type QuestionnaireStep = "experience" | "situation" | "fin";
+
+export type QuestionnaireQuestion = {
+  id: string;
+  step: QuestionnaireStep;
+  kind: "choice" | "number" | "text" | "long" | "phone";
+  label: string;
+  hint?: string;
+  placeholder?: string;
+  options?: QuestionOption[];
+  optional?: boolean;
+  min?: number;
+  max?: number;
+  /** Shown after a number in the staff review, e.g. "FCFA". */
+  unit?: string;
+  /** Small heading shown above the first question of a group. */
+  group?: string;
+  /** Asked only when another answer has this value. */
+  showIf?: { id: string; equals: string };
+  /** A choice value that means this role is not for the candidate. */
+  stopIf?: { equals: string; message: string };
+};
+
+export type QuestionnaireRole = {
+  slug: string;
+  title: string;
+  /** One line under the title on the role choice. */
+  pitch: string;
+  /** Who we look for, said once, plainly. */
+  mustHave: string;
+  place: string;
+  contract: string;
+  /** First instant applications are refused, ISO UTC; null = open until taken down. */
+  closesAt: string | null;
+  questions: QuestionnaireQuestion[];
+  /** Answer ids copied to the `reference` column when filled. */
+  reference?: { name: string; phone: string; relation: string };
+};
+
+export const QUESTIONNAIRE_STEPS: { id: "poste" | "vous" | QuestionnaireStep; title: string }[] = [
+  { id: "poste", title: "Le poste" },
+  { id: "vous", title: "Vous" },
+  { id: "experience", title: "Votre expérience" },
+  { id: "situation", title: "Sur le terrain" },
+  { id: "fin", title: "Pour finir" },
+];
+
+const YES_NO: QuestionOption[] = [
+  { value: "oui", label: "Oui" },
+  { value: "non", label: "Non" },
+];
+
+const START_WHEN: QuestionnaireQuestion = {
+  id: "startWhen",
+  step: "fin",
+  kind: "choice",
+  label: "Quand pouvez-vous commencer\u00a0?",
+  options: [
+    { value: "tout-de-suite", label: "Tout de suite" },
+    { value: "deux-semaines", label: "Dans 1 ou 2 semaines" },
+    { value: "un-mois", label: "Dans un mois ou plus" },
+  ],
+};
+
+export const COMMERCIAL_OUAGA_SLUG = "commercial-immobilier-ouaga";
+export const PROSPECTION_3D_SLUG = "prospection-visites-3d";
+
+export const QUESTIONNAIRE_ROLES: Record<string, QuestionnaireRole> = {
+  [COMMERCIAL_OUAGA_SLUG]: {
+    slug: COMMERCIAL_OUAGA_SLUG,
+    title: "Commercial(e) immobilier",
+    pitch: "Vendre et louer les biens Roogo à Ouagadougou.",
+    mustHave: "Pour les personnes qui ont déjà vendu ou loué des biens à Ouagadougou : agence immobilière, démarcheur, à votre compte.",
+    place: "Ouagadougou",
+    contract: "Temps plein",
+    closesAt: null,
+    reference: { name: "refName", phone: "refPhone", relation: "refRelation" },
+    questions: [
+      {
+        id: "soldInOuaga",
+        step: "experience",
+        kind: "choice",
+        label: "Avez-vous déjà vendu ou loué un bien à Ouagadougou\u00a0?",
+        options: YES_NO,
+        stopIf: {
+          equals: "non",
+          message: "Ce poste est pour les personnes qui ont déjà vendu ou loué des biens à Ouagadougou.",
+        },
+      },
+      {
+        id: "workSetting",
+        step: "experience",
+        kind: "choice",
+        label: "Vous l'avez fait comment\u00a0?",
+        options: [
+          { value: "agence", label: "Dans une agence immobilière" },
+          { value: "demarcheur", label: "Comme démarcheur" },
+          { value: "a-mon-compte", label: "À mon compte" },
+          { value: "autre", label: "Autrement" },
+        ],
+      },
+      {
+        id: "agencyName",
+        step: "experience",
+        kind: "text",
+        label: "Nom de l'agence",
+        optional: true,
+        max: 120,
+        showIf: { id: "workSetting", equals: "agence" },
+      },
+      {
+        id: "dealsCount",
+        step: "experience",
+        kind: "number",
+        label: "Combien de biens avez-vous vendus ou loués à Ouaga ces 12 derniers mois\u00a0?",
+        placeholder: "Ex. 6",
+        min: 0,
+        max: 500,
+      },
+      {
+        id: "lastDealType",
+        step: "experience",
+        group: "Le dernier bien",
+        kind: "choice",
+        label: "Vendu ou loué\u00a0?",
+        options: [
+          { value: "vente", label: "Vendu" },
+          { value: "location", label: "Loué" },
+        ],
+      },
+      {
+        id: "lastDealProperty",
+        group: "Le dernier bien",
+        step: "experience",
+        kind: "choice",
+        label: "Type de bien",
+        options: [
+          { value: "maison", label: "Maison ou villa" },
+          { value: "appartement", label: "Appartement ou studio" },
+          { value: "terrain", label: "Terrain ou parcelle" },
+          { value: "local", label: "Local commercial ou bureau" },
+          { value: "autre", label: "Autre" },
+        ],
+      },
+      {
+        id: "lastDealQuartier",
+        group: "Le dernier bien",
+        step: "experience",
+        kind: "text",
+        label: "Quartier",
+        placeholder: "Ex. Ouaga 2000",
+        max: 80,
+      },
+      {
+        id: "lastDealPrice",
+        group: "Le dernier bien",
+        step: "experience",
+        kind: "number",
+        label: "Prix en FCFA",
+        hint: "Prix de vente, ou loyer par mois.",
+        placeholder: "Ex. 150 000",
+        unit: "FCFA",
+        min: 5_000,
+        max: 50_000_000_000,
+      },
+      {
+        id: "lastDealClient",
+        group: "Le dernier bien",
+        step: "experience",
+        kind: "text",
+        label: "Comment avez-vous trouvé le client\u00a0?",
+        placeholder: "Ex. un ancien client me l'a envoyé",
+        max: 300,
+      },
+      {
+        id: "refName",
+        step: "situation",
+        group: "Une personne qui peut confirmer",
+        kind: "text",
+        label: "Nom",
+        hint: "Un ancien client ou une agence.",
+        max: 120,
+      },
+      {
+        id: "refPhone",
+        group: "Une personne qui peut confirmer",
+        step: "situation",
+        kind: "phone",
+        label: "Téléphone",
+        placeholder: "70 12 34 56",
+      },
+      {
+        id: "refRelation",
+        group: "Une personne qui peut confirmer",
+        step: "situation",
+        kind: "text",
+        label: "Qui est cette personne pour vous\u00a0?",
+        placeholder: "Ex. client à qui j'ai loué une maison",
+        max: 120,
+      },
+      {
+        id: "followUp",
+        step: "situation",
+        kind: "long",
+        label: "Après une visite, le client vous dit «\u00a0je vous reviens\u00a0». Que faites-vous\u00a0?",
+      },
+      {
+        id: "camera",
+        step: "situation",
+        kind: "choice",
+        label: "De temps en temps, on filme un bien. Êtes-vous à l'aise pour le présenter devant la caméra\u00a0?",
+        options: [
+          { value: "oui", label: "Oui" },
+          { value: "un-peu", label: "Un peu" },
+          { value: "non", label: "Non" },
+        ],
+      },
+      START_WHEN,
+    ],
+  },
+  [PROSPECTION_3D_SLUG]: {
+    slug: PROSPECTION_3D_SLUG,
+    title: "Prospection visites 3D",
+    pitch: "Aller voir les hôtels, restaurants et boutiques pour leur vendre des visites virtuelles 3D (Kazedra).",
+    mustHave: "Pour les personnes qui ont déjà fait de la prospection ou de la vente, à l'aise pour parler aux directeurs.",
+    place: "Ouagadougou",
+    contract: "Temps plein",
+    closesAt: null,
+    reference: { name: "refName", phone: "refPhone", relation: "refRelation" },
+    questions: [
+      {
+        id: "hasProspected",
+        step: "experience",
+        kind: "choice",
+        label: "Avez-vous déjà fait de la prospection ou de la vente\u00a0?",
+        options: YES_NO,
+        stopIf: {
+          equals: "non",
+          message: "Ce poste est pour les personnes qui ont déjà fait de la prospection ou de la vente.",
+        },
+      },
+      {
+        id: "whatSold",
+        step: "experience",
+        kind: "text",
+        label: "Qu'avez-vous vendu, et à qui\u00a0?",
+        placeholder: "Ex. des abonnements à des boutiques",
+        max: 300,
+      },
+      {
+        id: "years",
+        step: "experience",
+        kind: "choice",
+        label: "Depuis combien de temps\u00a0?",
+        options: [
+          { value: "moins-1-an", label: "Moins d'un an" },
+          { value: "1-2-ans", label: "1 à 2 ans" },
+          { value: "3-ans-plus", label: "3 ans ou plus" },
+        ],
+      },
+      {
+        id: "metDirectors",
+        step: "experience",
+        kind: "choice",
+        label: "Avez-vous déjà présenté une offre à un directeur ou un gérant d'entreprise\u00a0?",
+        options: YES_NO,
+      },
+      {
+        id: "meeting",
+        step: "situation",
+        kind: "long",
+        label: "Comment obtenez-vous un rendez-vous avec le directeur d'un hôtel\u00a0?",
+      },
+      {
+        id: "notNow",
+        step: "situation",
+        kind: "long",
+        label: "Un gérant vous dit «\u00a0ce n'est pas le moment\u00a0». Que faites-vous\u00a0?",
+      },
+      {
+        id: "visitsPerDay",
+        step: "situation",
+        kind: "number",
+        label: "Combien d'entreprises pouvez-vous visiter en une journée\u00a0?",
+        placeholder: "Ex. 10",
+        min: 0,
+        max: 100,
+      },
+      {
+        id: "refName",
+        step: "situation",
+        group: "Une personne qui peut confirmer",
+        kind: "text",
+        label: "Nom",
+        hint: "Un ancien patron ou client. Facultatif.",
+        optional: true,
+        max: 120,
+      },
+      {
+        id: "refPhone",
+        group: "Une personne qui peut confirmer",
+        step: "situation",
+        kind: "phone",
+        label: "Téléphone",
+        placeholder: "70 12 34 56",
+        optional: true,
+      },
+      {
+        id: "refRelation",
+        group: "Une personne qui peut confirmer",
+        step: "situation",
+        kind: "text",
+        label: "Qui est cette personne pour vous\u00a0?",
+        placeholder: "Ex. mon ancien chef d'équipe",
+        optional: true,
+        max: 120,
+      },
+      {
+        id: "fullTime",
+        step: "fin",
+        kind: "choice",
+        label: "Êtes-vous disponible à temps plein\u00a0?",
+        options: YES_NO,
+      },
+      START_WHEN,
+    ],
+  },
+};
+
+export function getQuestionnaireRole(slug: string | null | undefined): QuestionnaireRole | null {
+  if (!slug) return null;
+  return Object.prototype.hasOwnProperty.call(QUESTIONNAIRE_ROLES, slug) ? QUESTIONNAIRE_ROLES[slug] : null;
+}
+
+/** What every route needs about a role, whichever form it uses. */
+export type AnyJobRole = { slug: string; title: string; closesAt: string | null; form: "test-video" | "questionnaire" };
+
+export function getAnyJobRole(slug: string | null | undefined): AnyJobRole | null {
+  const q = getQuestionnaireRole(slug);
+  if (q) return { slug: q.slug, title: q.title, closesAt: q.closesAt, form: "questionnaire" };
+  const v = getJobRole(slug);
+  if (v) return { slug: v.slug, title: v.title, closesAt: v.closesAt, form: "test-video" };
+  return null;
+}
+
+export type QuestionnaireAnswers = Record<string, string>;
+
+export function isQuestionVisible(q: QuestionnaireQuestion, answers: QuestionnaireAnswers): boolean {
+  return !q.showIf || (answers[q.showIf.id] ?? "") === q.showIf.equals;
+}
+
+export function questionsForStep(role: QuestionnaireRole, step: QuestionnaireStep, answers: QuestionnaireAnswers) {
+  return role.questions.filter((q) => q.step === step && isQuestionVisible(q, answers));
+}
+
+/** The stop message when an answer means this role is not for the candidate. */
+export function questionnaireStop(role: QuestionnaireRole, answers: QuestionnaireAnswers): string | null {
+  for (const q of role.questions) {
+    if (q.stopIf && isQuestionVisible(q, answers) && (answers[q.id] ?? "") === q.stopIf.equals) return q.stopIf.message;
+  }
+  return null;
+}
+
+export const LONG_ANSWER_MIN = 10;
+
+const digitsOnly = (v: string) => v.replace(/[\s.  ,]/g, "");
+
+/** One answer: the stored value, or the French message under the field. */
+export function checkAnswer(q: QuestionnaireQuestion, raw: string | undefined): { value: string | null } | { error: string } {
+  const v = String(raw ?? "").trim();
+  if (!v) return q.optional ? { value: null } : { error: q.kind === "choice" ? "Choisissez une réponse." : "Répondez à cette question." };
+  switch (q.kind) {
+    case "choice":
+      return q.options?.some((o) => o.value === v) ? { value: v } : { error: "Choisissez une réponse." };
+    case "number": {
+      const d = digitsOnly(v);
+      if (!/^\d{1,12}$/.test(d)) return { error: "Écrivez un nombre, sans lettres." };
+      const n = Number(d);
+      if (q.min !== undefined && n < q.min) return { error: `Au moins ${q.min.toLocaleString("fr-FR")}.` };
+      if (q.max !== undefined && n > q.max) return { error: "Ce nombre est trop grand." };
+      return { value: String(n) };
+    }
+    case "phone": {
+      const phone = normalizeAnyPhone(v);
+      return phone ? { value: phone } : { error: "Numéro invalide : 8 chiffres, par exemple 70 12 34 56." };
+    }
+    case "text": {
+      const max = q.max ?? 200;
+      if (v.length < 2) return { error: "Répondez en quelques mots." };
+      if (v.length > max) return { error: `${max} caractères au maximum.` };
+      return { value: v };
+    }
+    case "long": {
+      if (v.length < LONG_ANSWER_MIN) return { error: "Répondez en une ou deux phrases." };
+      if (v.length > ANSWER_MAX) return { error: `${ANSWER_MAX} caractères au maximum.` };
+      return { value: v };
+    }
+  }
+}
+
+/** First problem in one step, as {field, message}, or null when the step is complete. */
+export function checkQuestionnaireStep(
+  role: QuestionnaireRole,
+  step: QuestionnaireStep,
+  answers: QuestionnaireAnswers,
+): { field: string; message: string } | null {
+  for (const q of questionsForStep(role, step, answers)) {
+    const result = checkAnswer(q, answers[q.id]);
+    if ("error" in result) return { field: `answers.${q.id}`, message: result.error };
+    if (q.stopIf && result.value === q.stopIf.equals) return { field: `answers.${q.id}`, message: q.stopIf.message };
+  }
+  if (role.reference) {
+    const { name, phone, relation } = role.reference;
+    const filled = [name, phone, relation].filter((id) => String(answers[id] ?? "").trim() !== "");
+    const ids = [name, phone, relation];
+    if (filled.length > 0 && filled.length < 3 && role.questions.some((q) => q.id === name && q.step === step)) {
+      const missing = ids.find((id) => String(answers[id] ?? "").trim() === "")!;
+      return { field: `answers.${missing}`, message: "Complétez la personne à contacter, ou laissez les trois cases vides." };
+    }
+  }
+  return null;
+}
+
+/** Visible answers only, cleaned (numbers as digits, phones in E.164). */
+export function cleanQuestionnaireAnswers(role: QuestionnaireRole, answers: QuestionnaireAnswers): QuestionnaireAnswers {
+  const out: QuestionnaireAnswers = {};
+  for (const q of role.questions) {
+    if (!isQuestionVisible(q, answers)) continue;
+    const result = checkAnswer(q, answers[q.id]);
+    if ("value" in result && result.value !== null) out[q.id] = result.value;
+  }
+  return out;
+}
+
+export function buildQuestionnaireSchema(role: QuestionnaireRole) {
+  return z
+    .object({
+      website: z.string().optional(), // honeypot, checked by the route
+      fullName: stepYouSchema.shape.fullName,
+      phone: stepYouSchema.shape.phone,
+      quartier: stepYouSchema.shape.quartier,
+      cvPath: z.string().trim().optional().nullable(),
+      answers: z.record(z.string(), z.string().max(ANSWER_MAX + 50)),
+      consent: z.literal(true, { error: "Cochez l'accord sur l'usage de vos données." }),
+    })
+    .superRefine((value, ctx) => {
+      if (value.cvPath && !isUploadPathFor(role.slug, "cv", value.cvPath)) {
+        ctx.addIssue({ code: "custom", path: ["cvPath"], message: "CV introuvable : envoyez-le à nouveau." });
+      }
+      for (const step of ["experience", "situation", "fin"] as const) {
+        const problem = checkQuestionnaireStep(role, step, value.answers);
+        if (problem) {
+          ctx.addIssue({ code: "custom", path: problem.field.split("."), message: problem.message });
+          return;
+        }
+      }
+    })
+    .transform((value) => ({ ...value, answers: cleanQuestionnaireAnswers(role, value.answers) }));
+}
+
+/** The reference column from the answers, or null when none was given. */
+export function questionnaireReference(role: QuestionnaireRole, answers: QuestionnaireAnswers) {
+  if (!role.reference) return null;
+  const name = answers[role.reference.name];
+  const phone = answers[role.reference.phone];
+  const relation = answers[role.reference.relation];
+  return name && phone && relation ? { name, phone, relation } : null;
+}
+
+/** An answer as the staff review shows it: option label, number with spaces and unit. */
+export function formatQuestionnaireAnswer(q: QuestionnaireQuestion, value: string | undefined): string {
+  if (value === undefined || value === "") return "(vide)";
+  if (q.kind === "choice") return q.options?.find((o) => o.value === value)?.label ?? value;
+  if (q.kind === "number") return `${Number(value).toLocaleString("fr-FR")}${q.unit ? ` ${q.unit}` : ""}`;
+  return value;
+}
+
+export const QUESTIONNAIRE_DUPLICATE_MESSAGE =
+  "Ce numéro a déjà envoyé une candidature pour ce poste. Elle est bien reçue, pas besoin de recommencer.";

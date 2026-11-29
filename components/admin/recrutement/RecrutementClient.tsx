@@ -13,8 +13,14 @@ import {
 import {
   APPLICATION_STATUSES,
   APPLICATION_STATUS_LABELS,
+  JOB_ROLES,
+  QUESTIONNAIRE_ROLES,
+  formatQuestionnaireAnswer,
   formatTimeLeft,
+  getAnyJobRole,
   getJobRole,
+  getQuestionnaireRole,
+  isApplicationOpen,
   timeLeft,
   type ApplicationStatus,
   type VideoTestListing,
@@ -29,6 +35,7 @@ type Row = {
   status: ApplicationStatus;
   hasVideo: boolean;
   salesCount: number;
+  dealsCount: number | null;
 };
 
 type Sale = { propertyType: string; quartier: string; price: number; year: number; buyerSource: string };
@@ -81,7 +88,15 @@ function Label({ children }: { children: React.ReactNode }) {
 }
 
 export function RecrutementClient({ roleSlug }: { roleSlug: string }) {
-  const role = getJobRole(roleSlug)!;
+  // A role uses the video test (JOB_ROLES) or the short questionnaire
+  // (QUESTIONNAIRE_ROLES, since 2026-11-29).
+  const role = getAnyJobRole(roleSlug)!;
+  const videoRole = getJobRole(roleSlug);
+  const questionnaire = getQuestionnaireRole(roleSlug);
+  const allRoles = [
+    ...Object.values(QUESTIONNAIRE_ROLES).map((r) => ({ slug: r.slug, title: r.title, open: isApplicationOpen(r) })),
+    ...Object.values(JOB_ROLES).map((r) => ({ slug: r.slug, title: `${r.title} (octobre)`, open: isApplicationOpen(r) })),
+  ];
   const [filter, setFilter] = useState<ApplicationStatus | "tous">("tous");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -164,11 +179,36 @@ export function RecrutementClient({ roleSlug }: { roleSlug: string }) {
       <header className="flex flex-col gap-1 border-b border-neutral-200 pb-4">
         <h1 className="text-2xl font-extrabold text-neutral-900">Recrutement</h1>
         <p className="text-sm text-neutral-600">
-          {role.title}. {left.closed ? "Candidatures closes." : `${formatTimeLeft(left)} avant la clôture (${role.deadlineLabel}).`}{" "}
-          <a href={`/carrieres/${role.slug}`} target="_blank" rel="noopener" className="font-semibold text-[#8a4924] underline underline-offset-2">
+          {role.title}.{" "}
+          {questionnaire
+            ? left.closed
+              ? "Candidatures closes."
+              : "Candidatures ouvertes. Lien à envoyer sur WhatsApp : roogobf.com/carrieres/postuler"
+            : left.closed
+              ? "Candidatures closes."
+              : `${formatTimeLeft(left)} avant la clôture (${videoRole?.deadlineLabel}).`}{" "}
+          <a
+            href={questionnaire ? `/carrieres/postuler?poste=${role.slug}` : `/carrieres/${role.slug}`}
+            target="_blank"
+            rel="noopener"
+            className="font-semibold text-[#8a4924] underline underline-offset-2"
+          >
             Page publique
           </a>
         </p>
+        <nav aria-label="Postes" className="mt-3 flex gap-2 overflow-x-auto pb-1">
+          {allRoles.map((r) => (
+            <a
+              key={r.slug}
+              href={`/admin/recrutement?poste=${r.slug}`}
+              aria-current={r.slug === role.slug ? "page" : undefined}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${r.slug === role.slug ? "bg-[#c96a2e] text-white" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`}
+            >
+              {r.title}
+              {r.open ? "" : " (clos)"}
+            </a>
+          ))}
+        </nav>
       </header>
 
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
@@ -210,7 +250,13 @@ export function RecrutementClient({ roleSlug }: { roleSlug: string }) {
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-neutral-900">{row.fullName}</span>
                       <span className="block text-xs text-neutral-500">
-                        {row.quartier}, {row.salesCount} vente{row.salesCount > 1 ? "s" : ""}, {dateTime(row.createdAt)}
+                        {row.quartier},{" "}
+                        {questionnaire
+                          ? row.dealsCount !== null
+                            ? `${row.dealsCount} bien${row.dealsCount > 1 ? "s" : ""} en 12 mois, `
+                            : ""
+                          : `${row.salesCount} vente${row.salesCount > 1 ? "s" : ""}, `}
+                        {dateTime(row.createdAt)}
                       </span>
                     </span>
                     <StatusChip status={row.status} />
@@ -258,6 +304,29 @@ export function RecrutementClient({ roleSlug }: { roleSlug: string }) {
                 <StatusChip status={detail.status} />
               </div>
 
+              {questionnaire ? (
+                <div className="space-y-4">
+                  <Label>Réponses</Label>
+                  {questionnaire.questions
+                    .filter((q) => !q.showIf || detail.answers[q.showIf.id] === q.showIf.equals)
+                    .map((q) => (
+                      <div key={q.id}>
+                        {q.group && questionnaire.questions.find((x) => x.group === q.group)?.id === q.id ? (
+                          <p className="mb-1 text-xs font-bold uppercase tracking-[0.14em] text-[#c96a2e]">{q.group}</p>
+                        ) : null}
+                        <p className="text-sm font-semibold text-neutral-600">{q.label}</p>
+                        <p className="mt-0.5 whitespace-pre-line text-sm leading-6 text-neutral-900">
+                          {q.kind === "phone" && detail.answers[q.id] ? (
+                            <a href={`tel:${detail.answers[q.id]}`} className="font-semibold underline underline-offset-2">{detail.answers[q.id]}</a>
+                          ) : (
+                            formatQuestionnaireAnswer(q, detail.answers[q.id])
+                          )}
+                        </p>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <>
               <div>
                 <Label>Test vidéo</Label>
                 {detail.videoSignedUrl ? (
@@ -307,7 +376,7 @@ export function RecrutementClient({ roleSlug }: { roleSlug: string }) {
 
               <div className="space-y-4">
                 <Label>Mises en situation</Label>
-                {role.questions.map((q, i) => (
+                {videoRole?.questions.map((q, i) => (
                   <div key={q.id}>
                     <p className="text-sm font-semibold text-neutral-700">
                       {String.fromCharCode(97 + i)}) {q.label}
@@ -318,10 +387,13 @@ export function RecrutementClient({ roleSlug }: { roleSlug: string }) {
                 <p className="text-sm text-neutral-800">
                   <span className="font-semibold">Début :</span>{" "}
                   {detail.canStartOnDate
-                    ? `peut commencer le ${role.startDateLabel}`
+                    ? `peut commencer le ${videoRole?.startDateLabel}`
                     : `à partir du ${detail.availableFrom ? new Date(`${detail.availableFrom}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }) : "?"}`}
                 </p>
               </div>
+
+                </>
+              )}
 
               <div className="space-y-3 border-t border-neutral-200 pt-4">
                 <Label>Décision</Label>
