@@ -3,7 +3,7 @@
 // and write uses the service role, like the other admin tables; permissions
 // are checked here, never trusted from the client.
 
-import { currentUser } from "@clerk/nextjs/server";
+import { currentClerkUser } from "@/lib/current-clerk-user";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getOrSyncUserByClerkId } from "@/lib/user-sync";
 import { getUserTypeFromMetadata, isStaffLikeUserType } from "@/lib/user-types";
@@ -99,7 +99,7 @@ function toPerson(row: { id: string; full_name: string | null; email: string | n
 
 /** The signed-in staff member, or null when the caller is not staff. */
 export async function getViewer(): Promise<Viewer | null> {
-  const clerkUser = await currentUser();
+  const clerkUser = await currentClerkUser();
   if (!clerkUser) return null;
   const userType = getUserTypeFromMetadata(clerkUser.publicMetadata);
   if (!isStaffLikeUserType(userType)) return null;

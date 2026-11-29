@@ -55,29 +55,37 @@ export async function notifySaleMessageCoalesced(params: {
   const countKey = `salepush:count:${conversationId}:${recipientId}`;
   const throttleKey = `salepush:throttle:${conversationId}:${recipientId}`;
 
-  const count = await redis.incr(countKey);
-  if (count === 1) await redis.expire(countKey, COUNT_TTL_SECONDS);
+  let count = 1;
+  try {
+    count = await redis.incr(countKey);
+    if (count === 1) await redis.expire(countKey, COUNT_TTL_SECONDS);
 
-  // During quiet hours, stash for the morning flush and stop.
-  if (isQuietHour(nowHourUtc)) {
-    await redis.sadd(
-      DEFERRED_SET_KEY,
-      JSON.stringify({ recipientId, conversationId, senderLabel }),
-    );
-    return;
+    // During quiet hours, stash for the morning flush and stop.
+    if (isQuietHour(nowHourUtc)) {
+      await redis.sadd(
+        DEFERRED_SET_KEY,
+        JSON.stringify({ recipientId, conversationId, senderLabel }),
+      );
+      return;
+    }
+
+    // Outside quiet hours: throttle. set NX succeeds only if no recent push.
+    const acquired = await redis.set(throttleKey, "1", {
+      nx: true,
+      ex: THROTTLE_SECONDS,
+    });
+    if (!acquired) {
+      // A push went out recently; this message is coalesced into the count.
+      return;
+    }
+
+    await redis.del(countKey);
+  } catch (redisError) {
+    // Redis unreachable: same behaviour as "not configured" above. The
+    // person still gets told about the message, without coalescing.
+    console.warn("[sale-notifications] Redis unreachable, sending a plain push:", redisError);
+    count = 1;
   }
-
-  // Outside quiet hours: throttle. set NX succeeds only if no recent push.
-  const acquired = await redis.set(throttleKey, "1", {
-    nx: true,
-    ex: THROTTLE_SECONDS,
-  });
-  if (!acquired) {
-    // A push went out recently; this message is coalesced into the count.
-    return;
-  }
-
-  await redis.del(countKey);
   await notifyUser(
     recipientId,
     "messages",

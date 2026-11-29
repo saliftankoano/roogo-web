@@ -3,7 +3,7 @@ import { getBriefingPayload, getViewer } from "@/lib/team-tasks/server";
 import { getMyDayReport } from "@/lib/team-tasks/day-reports-server";
 import { BriefingView } from "@/components/admin/team/BriefingView";
 import { urbanist } from "@/components/admin/team/font";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentClerkUser } from "@/lib/current-clerk-user";
 import { staffLevelCan } from "@/lib/staff-access";
 import { staffLevelFromMetadata } from "@/lib/staff-access-server";
 import { inboxCounts } from "@/lib/social/inbox-server";
@@ -24,7 +24,7 @@ export default async function AdminPage() {
   });
   // « 3 commentaires et 2 messages attendent une réponse » (Studio > Réseaux).
   // Never blocks the briefing: zero before migration 101 or on any failure.
-  const socialInboxPromise = currentUser()
+  const socialInboxPromise = currentClerkUser()
     .then((user) => (staffLevelCan(staffLevelFromMetadata(user?.publicMetadata), "social.inbox") ? inboxCounts() : null))
     .catch((error) => {
       console.error("[social-inbox] briefing count failed", { message: error?.message });

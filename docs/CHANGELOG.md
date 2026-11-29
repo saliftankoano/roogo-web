@@ -6,9 +6,18 @@ What shipped, when. One line each, newest first. The _why_ lives in
 
 Unreleased work, including the ROO-20 draft PRs, is tracked in [ROADMAP.md](./ROADMAP.md). Do not infer a release from local validation or preview deployment.
 
+## 2026-11-29
+
+- **Web speed: Redis fail-fast, lighter admin and listings** (web, [#138](https://github.com/saliftankoano/roogo-web/pull/138), merged 2026-11-29, no migration): a Redis outage now costs at most about 1.6 s per call instead of 4.3 s, and every caller falls back instead of failing; the iPhone photo converter (690 KB) loads only when a HEIC photo is picked; `/admin` shows a loading screen at once; Clerk is asked once per page and the team-goals account count refreshes after the response; navbar badges reuse a reading younger than 60 s; the server HTML is no longer hidden at `opacity: 0` before the JavaScript runs (42 hidden blocks on Home, 29 on Listings, now 0); `/proprietes` reads the listings once. Local build: Listings JavaScript 1,209 KB to 519 KB gzip. [Decisions](./DECISIONS.md#web-speed-fix-the-region-and-redis-first-then-the-page-weight--2026-11-28), [how it works](./SYSTEM.md#why-was-roogo-web-slow-and-what-keeps-it-fast-2026-11-28).
+- **Server functions run in Frankfurt** (web, [#139](https://github.com/saliftankoano/roogo-web/pull/139), live 2026-11-29 01:09 UTC, no migration): `vercel.json` sets `"regions": ["fra1"]`, next to Supabase (eu-central-1) and the new Redis. Responses carry `fra1` in `x-vercel-id`. Measured as staff from Ohio, median of 5: navbar badge 1.34 s to 0.52 s, Accueil (`/admin`) 2.40 s to 0.80 s, Listings 0.45 s to 0.34 s, Home 0.30 s to 0.27 s.
+
 ## 2026-11-28
 
-- **Public « demande spécifique » form** (web, branch `feat/demandes-specifiques-v2`, not merged, migration 114 not run): roogobf.com/demande (also /demandes, /je-cherche) asks in 5 short steps, without an account: louer or acheter, type, chambres and salons, ville and quartiers (several) and zones to avoid, budget (per month or total), when, must-haves (goudron, ONEA, SONABEL, compteur, cour unique...), documents and cash readiness for a purchase, for whom and from where (diaspora), name, WhatsApp, when to call. Requests arrive in « Appels à biens » as « À trier » with every field one per line, WhatsApp and call buttons, and a team task « N demandes du site à trier ». [Decision](./DECISIONS.md#public--demandes-spécifiques--form-at-demande--2026-11-28).
+- **New production Redis** (Vercel storage by Salif with Claude, no code, no migration): the old Upstash stores `roogo` and `roogo-stash` had been archived by Upstash for inactivity, so `KV_REST_API_URL` pointed at a host that no longer existed and every Redis call waited about 4.3 s before failing (rate limiting off, the `flush-sale-notifications` cron failing, up to 12 s on Accueil with a cold goals cache). Both were deleted; `roogo-redis-fra` (Upstash for Redis, free plan, Frankfurt) is connected to Production and Preview as `KV_REST_API_*`, and production was redeployed. Verified: the app writes to it, no more `ENOTFOUND` in the logs.
+
+## 2026-11-28
+
+- **Public « demande spécifique » form** (web, branch `feat/demandes-specifiques-v2`, migration 114 run on production 2026-11-28): roogobf.com/demande (also /demandes, /je-cherche) asks in 5 short steps, without an account: louer or acheter, type, chambres and salons, ville and quartiers (several) and zones to avoid, budget (per month or total), when, must-haves (goudron, ONEA, SONABEL, compteur, cour unique...), documents and cash readiness for a purchase, for whom and from where (diaspora), name, WhatsApp, when to call. Requests arrive in « Appels à biens » as « À trier » with every field one per line, WhatsApp and call buttons, and a team task « N demandes du site à trier ». [Decision](./DECISIONS.md#public--demandes-spécifiques--form-at-demande--2026-11-28).
 
 ## 2026-11-25
 

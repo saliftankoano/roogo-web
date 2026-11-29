@@ -202,7 +202,7 @@ When only user X fails and user Y on the same code works, the differentiator is 
 
 - Always resize to a sane max dimension (we use 1920 px longest side) before upload. No user listing needs a 12 MP photo.
 - Always re-encode to a widely supported format. JPEG at ~0.82 quality is the baseline. **Never ship HEIC to storage** — Chrome and Firefox cannot render it in `<img>`/`next/image`.
-- iPhone originals are HEIC by default. Detect via magic bytes (`isHeic(file)` from `heic-to`) _and_ filename regex — iOS sometimes sets the MIME type to empty.
+- iPhone originals are HEIC by default. Detect via magic bytes (`sniffHeic(file)` in `lib/clientImageCompression.ts`, which keeps the 690 KB `heic-to` out of the page until a HEIC file is picked) _and_ filename regex — iOS sometimes sets the MIME type to empty.
 - Always route new upload flows through `lib/clientImageCompression.ts::compressImageToBase64()`. Don't reinvent a `fileToBase64` helper locally.
 
 ### Signed upload URLs don't validate anything — the bucket does, at PUT time
@@ -239,6 +239,10 @@ Any route reachable from the Expo app must:
 1. Be listed in `middleware.ts` `isPublicRoute` if it uses Bearer JWT auth (mobile can't send Clerk session cookies).
 2. Handle `OPTIONS` via `corsOptions()` and wrap every response in `cors()` (`lib/api-helpers.ts`).
 3. Verify the JWT with `verifyToken` and resolve the Supabase user via `lib/user-sync.ts` before any write. Don't trust the `clerkUserId` as a FK directly — our DB keys off the Supabase `users.id`.
+
+### Keep functions next to the database, and let Redis fail fast
+
+Supabase is in Frankfurt and the functions run in `fra1` (`vercel.json`). Don't remove `regions`: from iad1 every query cost about 125 ms more, and admin pages make many. Redis is a cache and rate limiter only: keep its one-retry, 1.5 s budget (`lib/redis-env.ts`) and give every new Redis call a fallback. A dead Redis host once made every call wait 4.3 s.
 
 ### Never log secrets
 
