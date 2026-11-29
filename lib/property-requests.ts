@@ -189,6 +189,11 @@ export type PropertyRequest = Omit<
   customer_whatsapp?: string | null;
   contact_time?: string | null;
   customer_message?: string | null;
+  // Migration 117: staff only, never in PUBLIC_REQUEST_COLUMNS.
+  seriousness_score?: number | null;
+  seriousness_parts?: Record<string, number> | null;
+  seriousness_reason?: string | null;
+  seriousness_rules_version?: string | null;
   created_at: string;
   updated_at: string;
   customer_name?: string;

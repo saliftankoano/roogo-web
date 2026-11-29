@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { checkRateLimit, redis, requestIp } from "@/lib/rate-limit";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { demandeReference } from "@/lib/demande-options";
+import { scoreColumns, scoreRequest } from "@/lib/demande-score";
 import {
   firstDemandeIssue,
   publicDemandeSchema,
@@ -65,9 +66,18 @@ export async function POST(req: Request) {
     }
 
     const row = toPropertyRequestRow(parsed.data);
+    // Seriousness score (lib/demande-score.ts), saved with the request.
+    const score = scoreRequest(row);
+    const scored = { ...row, ...scoreColumns(score) };
     const insert = (values: Record<string, unknown>) =>
       supabaseAdmin.from("property_requests").insert(values).select("id").single();
-    let { data, error } = await insert(row);
+    let { data, error } = await insert(scored);
+    // Until migration 117 runs, the score columns do not exist yet: save the
+    // request without them (the staff list computes the score from the row).
+    if (error && MISSING_MIGRATION_CODES.has(error.code) && /seriousness_/.test(error.message ?? "")) {
+      console.warn("POST /api/demandes: score columns missing (migration 117 not applied), saved without them");
+      ({ data, error } = await insert(row));
+    }
     // Until migration 116 runs, rent_advance does not exist yet: save the
     // request without it rather than refusing it.
     if (error && MISSING_MIGRATION_CODES.has(error.code) && /rent_advance/.test(error.message ?? "")) {
@@ -95,6 +105,8 @@ export async function POST(req: Request) {
       city: row.city,
       searcher_location: row.searcher_location,
       move_in: row.move_in,
+      seriousness_score: score.score,
+      seriousness_band: score.band,
     }).catch(() => undefined);
 
     return NextResponse.json({ success: true, reference: demandeReference(data.id) }, { status: 201 });
