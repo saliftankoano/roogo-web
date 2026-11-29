@@ -408,7 +408,14 @@ export async function createUserInSupabase(
 
     // Invalidate owners/agents cache when an owner or agent is upserted
     if (result && ["owner", "agent"].includes(result.user_type)) {
-      await redis?.del("owners-agents:all");
+      // The user row is saved at this point. A cache that cannot be cleared
+      // only means the owner picker is stale for a few minutes, so it must
+      // not turn a successful sync into an error.
+      try {
+        await redis?.del("owners-agents:all");
+      } catch (cacheError) {
+        console.warn("[user-sync] owners/agents cache not cleared (Redis unreachable):", cacheError);
+      }
     }
 
     return result;

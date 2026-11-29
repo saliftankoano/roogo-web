@@ -21,7 +21,9 @@
  *    flow still succeeds instead of blocking the user.
  */
 
-import { heicTo, isHeic } from "heic-to";
+// `heic-to` weighs about 690 KB gzipped (2.7 MB raw). It is loaded only when
+// a file really is HEIC, never at page load: a static import here put it on
+// nine pages, including the public listings page.
 
 const MAX_DIMENSION = 1920;
 const QUALITY = 0.82;
@@ -110,15 +112,35 @@ function detectExtension(file: File): string {
   return "jpg";
 }
 
+const HEIC_BRANDS = new Set([
+  "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1",
+]);
+
+/**
+ * HEIC/HEIF by its first bytes ("ftyp" box + brand), without the decoder
+ * library. iOS sometimes sends an empty or generic MIME type, so the name and
+ * type alone are not enough.
+ */
+export async function sniffHeic(file: Blob): Promise<boolean> {
+  try {
+    const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    if (head.length < 12) return false;
+    const ascii = (from: number) =>
+      String.fromCharCode(head[from], head[from + 1], head[from + 2], head[from + 3]);
+    return ascii(4) === "ftyp" && HEIC_BRANDS.has(ascii(8));
+  } catch {
+    return false;
+  }
+}
+
 async function maybeDecodeHeic(file: File): Promise<Blob> {
-  // Detect HEIC by filename as well as magic bytes; iOS sometimes sets
-  // an empty or generic MIME type, so isHeic checks the bytes.
   const looksHeic =
     /\.hei[cf]$/i.test(file.name) ||
     file.type === "image/heic" ||
     file.type === "image/heif" ||
-    (await isHeic(file));
+    (await sniffHeic(file));
   if (!looksHeic) return file;
+  const { heicTo } = await import("heic-to");
   return await heicTo({
     blob: file,
     type: "image/jpeg",

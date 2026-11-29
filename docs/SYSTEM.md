@@ -387,7 +387,10 @@ small press response rather than hover jumps.
 CSS animation and transition durations collapse under
 `prefers-reduced-motion: reduce`, and Framer Motion follows the same system
 preference through `MotionConfig`. The initial server-rendered frame is never
-hidden; route motion begins only after hydration and only on later navigation.
+hidden: until hydration, `FirstPaintVisible` in `components/motion/AppMotionProvider.tsx` gives
+Framer Motion `initial: false`, so components with `initial={{ opacity: 0 }}` render
+visible in the server HTML (before 2026-11-28 they did not: 42 blocks on Home were
+hidden until the JavaScript ran). Route motion begins only after hydration and only on later navigation.
 Loading spinners remain because they communicate active work, but decorative
 bounces, spinning success marks, and repeated progress pulses do not.
 
@@ -412,6 +415,44 @@ easing, decorative bounce/ping loops, and unguarded infinite motion. It runs as
 `prebuild`, so a deployment build cannot silently bypass the motion baseline.
 
 See the [motion-system decision](./DECISIONS.md#motion-explains-state-changes-instead-of-decorating-the-interface--2026-08-29).
+
+## Why was Roogo Web slow, and what keeps it fast? (2026-11-28)
+
+**Bottom line:** a click waits for the server, and the server waits for its
+neighbours. Keep the functions, the database and Redis in the same region, let
+Redis fail fast, and send the browser only the JavaScript a page needs.
+
+```mermaid
+flowchart LR
+  B[Browser<br/>Burkina or diaspora] -->|one request| F[Vercel functions<br/>fra1 since 2026-11-29]
+  F -->|many queries per page| S[(Supabase<br/>eu-central-1 Frankfurt)]
+  F -->|cache, rate limit| R[(Redis roogo-redis-fra<br/>Frankfurt)]
+  F -->|currentUser, once per page| C[Clerk API]
+```
+
+The diagram shows where the time goes per click; it leaves out the CDN and static files.
+
+- **Region.** Each Supabase query cost 120 to 133 ms from iad1 and admin pages
+  run many in a row. Functions now run in `fra1` (`vercel.json` `regions`). Check
+  with the `x-vercel-id` response header: the second part is the function region.
+- **Redis.** A dead Redis host used to cost 4.3 s per call (five retries). The
+  client now retries once with a 1.5 s timeout and callers fall back. If Upstash
+  archives the free store again, the site stays up but rate limiting stops: look
+  for `ENOTFOUND` in the Vercel logs and reconnect a store as `KV_REST_API_*`.
+- **Clerk.** `currentUser()` is a network call. Server code uses
+  `currentClerkUser()` from `lib/current-clerk-user.ts` (React `cache()`), so a
+  page asks once. The team-goals account list is served stale and refreshed with
+  `after()` once it is older than 10 minutes.
+- **Admin shell.** `app/admin/loading.tsx` shows a skeleton at once. Navbar
+  badges (`components/admin/badgeCache.ts`) reuse a reading younger than 60 s, as
+  `/api/admin/team-tasks?view=count` builds the whole briefing snapshot.
+- **Page weight.** `heic-to` is imported only when `sniffHeic()` finds a HEIC
+  file, and the first server HTML is visible before hydration (see
+  [motion](#how-does-motion-work-across-roogo-web)).
+
+Baseline to compare against (staff, Ohio, median of 5, after Frankfurt): badge
+0.52 s, `/admin` 0.80 s, `/proprietes` 0.34 s, `/` 0.27 s. Decision:
+[web speed](./DECISIONS.md#web-speed-fix-the-region-and-redis-first-then-the-page-weight--2026-11-28).
 
 ## How does staff add ownership evidence to a review?
 

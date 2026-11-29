@@ -5,6 +5,22 @@ out. Newest first. For what shipped and when, see
 [`CHANGELOG.md`](./CHANGELOG.md); for how things work, see
 [`SYSTEM.md`](./SYSTEM.md).
 
+### Web speed: fix the region and Redis first, then the page weight — 2026-11-28
+
+**Decision:** "Every click is slow" was treated as several separate causes, fixed in this order: replace the dead Redis (done 2026-11-28); run the server functions in Frankfurt (`fra1`) next to Supabase, in its own PR ([#139](https://github.com/saliftankoano/roogo-web/pull/139)) so its effect could be measured alone; then the code fixes together ([#138](https://github.com/saliftankoano/roogo-web/pull/138)). Salif first asked for everything in one PR, then chose to ship Frankfurt separately (2026-11-28). The plan was reviewed by a three-round LLM Council ([artifact](https://claude.ai/artifact/UvFwziyySwEKMayPnboDhk)).
+
+**Why:** Supabase is in AWS eu-central-1 and the functions ran in iad1 (Virginia), so every query crossed the Atlantic (120 to 133 ms each in the Vercel logs), and admin pages make many queries in a row. Most visitors are in Burkina Faso, closer to Frankfurt than to Virginia. Shipping the region alone gave a clean before/after: Accueil 2.40 s to 0.80 s.
+
+**Ruled out / alternatives:**
+- `experimental.staleTimes`: staff would see stale tasks and goals.
+- `loading.tsx` on public pages: the streamed placeholder hurts SEO, and `[slug]` pages call `notFound()` and `redirect()`.
+- Removing `headers()` from the root layout: Mêbo's satellite sign-in needs it.
+- Deferred, not refused: trimming listing columns, ISR, removing the `key={pathname}` remount of the admin shell, LazyMotion, converting the 32 client pages. See [ROADMAP](./ROADMAP.md#later).
+
+**Redis must fail fast:** Redis is a cache and a rate limiter, never the source of truth. The client retries once with a 1.5 s timeout ([`lib/redis-env.ts`](../lib/redis-env.ts)), and every caller falls back to Supabase or a plain push when Redis errors. The exception is the deferred sale-notification flush, which still throws so the cron retries. Free Upstash databases are archived when unused, so this can happen again.
+
+**Status:** Settled for the region and Redis. Reopens if Supabase moves region, or if the deferred items above become the slowest part again. How it works: [system](./SYSTEM.md#why-was-roogo-web-slow-and-what-keeps-it-fast-2026-11-28).
+
 ### TikTok panel: no preset choices, for the audit — 2026-11-25
 
 **Decision:** The approval panel starts empty again: no privacy level chosen, comments, duos, collages and « Contenu commercial » off. Salif picks each one on every TikTok post. This reverses the pre-filled defaults of [#125](https://github.com/saliftankoano/roogo-web/pull/125), decided the same morning.

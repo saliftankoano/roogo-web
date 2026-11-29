@@ -51,11 +51,15 @@ work continues in the **Feature Checklist** and detailed sections that follow.
 
 - [ ] **Turn on the Studio publishing calendar** — the team plans each visit's posts in the Studio and validated posts go out on Facebook and Instagram on their own. Built on branch `feat/studio-publishing-calendar` (2026-10-12). Done when: Salif approves the layout wireframe, the PR is merged (migrations 085 and 087 already ran on Roogo, [ledger](../supabase/migrations/README.md)), `META_GRAPH_TOKEN` (with the publish permissions), `META_PAGE_ID` and `META_IG_ACCOUNT_ID` are set in Vercel ([setup](./SYSTEM.md#setting-up-the-meta-connection-salif-once)), and one real post on each network is published from the calendar and recorded in the CHANGELOG.
 
+- [ ] **Confirm the web speed fixes on production** — staff and visitors feel clicks answer quickly. [#138](https://github.com/saliftankoano/roogo-web/pull/138) merged 2026-11-29. Done when: the deployment is checked (first HTML visible, Listings JavaScript lighter, badges not reloading on every click, admin loading screen), the next `flush-sale-notifications` cron run succeeds, a real iPhone HEIC photo uploads, and Ablassé confirms on his phone in Ouagadougou. [System](./SYSTEM.md#why-was-roogo-web-slow-and-what-keeps-it-fast-2026-11-28).
+
 ## Next
 
 - [ ] **Roll out the coordinated property-request workflow** — make the reviewed feature available with its backend dependencies in place. Done when: the paired PRs are merged, the matching web/API deployment is verified (Roogo migrations 068/069 are now operator-confirmed executed; another target requires its own history check), and only then the mobile counterpart is released and checked. No new environment variables are required. Staff must supply approved commission terms before opening calls. Record verified release evidence in [CHANGELOG.md](./CHANGELOG.md), then close this item. See the [product decision](./DECISIONS.md#property-requests-capture-explicit-agent-terms-before-listing-follow-up--2026-09-08).
 
 ## Later
+
+- [ ] **Next web speed steps, only if still slow** — each one measured alone against the [2026-11-29 baseline](./SYSTEM.md#why-was-roogo-web-slow-and-what-keeps-it-fast-2026-11-28). Candidates: send only the listing columns the cards use; stop remounting the admin navbar on every page (`key={pathname}`); remove the Studio request waterfall; a performance guard script in `prebuild` like `motion:audit`. ISR needs `headers()` out of the root layout first, which Mêbo's sign-in depends on. Done when: a measured page is still slow and one of these is chosen. [Decision](./DECISIONS.md#web-speed-fix-the-region-and-redis-first-then-the-page-weight--2026-11-28).
 
 - [ ] **Public TikToks from the Studio** — parked 2026-11-25: TikTok refuses every Studio post on @roogo.226 (even « Moi seulement ») until the app is audited, so TikTok is no longer ticked by default and the team posts TikToks in the app. Meanwhile TikToks go out [by hand through WhatsApp](./DECISIONS.md#tiktok-goes-out-by-hand-through-the-team-whatsapp-group--2026-11-25). Salif decided 2026-11-25 to submit the audit anyway. Done when: TikTok audits the app (not submitted yet; may be refused as an internal tool), then set `TIKTOK_APP_AUDITED=true` and tick TikTok by default again. [Decision](./DECISIONS.md#studio-tiktok-back-to-direct-posting--moi-seulement--until-the-audit-salifs-panel-defaults--2026-11-24--2026-11-25).
 
@@ -66,6 +70,8 @@ No additional ROO-20 follow-up has been accepted. Existing unrelated commitments
 - [ ] **A model pass on the spoken text, only if needed** — fixes pronunciations the rules still miss. Done when: real use shows words the tolerant rules miss; numbers must stay rule-only. [Decision](./DECISIONS.md#studio-pronunciation-the-glossary-guides-the-writer-rules-make-the-speech--2026-10-10).
 
 ## Recently completed
+
+- [x] **Server functions in Frankfurt and a working Redis — 2026-11-29** — Accueil 2.40 s to 0.80 s. [#139](https://github.com/saliftankoano/roogo-web/pull/139), [CHANGELOG](./CHANGELOG.md#2026-11-29).
 
 - [x] **Publier fixes and TikTok private posting — 2026-11-25** — « Changer de vidéo » / « Retirer » (#122), « Vérifier et publier » for Salif (#123), « Moi seulement » until the audit (#124), panel defaults (#125); all live on production. [CHANGELOG](./CHANGELOG.md#2026-11-25).
 

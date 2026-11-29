@@ -1,7 +1,8 @@
 import { Metadata } from "next";
 import { AdminNavbar } from "../../components/admin/AdminNavbar";
 import { Footer } from "../../components/Footer";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentClerkUser } from "@/lib/current-clerk-user";
 import { redirect } from "next/navigation";
 import {
   getUserTypeFromMetadata,
@@ -31,7 +32,7 @@ export default async function AdminLayout({
   }
 
   // Double check user metadata for staff role
-  const user = await currentUser();
+  const user = await currentClerkUser();
   const userType = getUserTypeFromMetadata(user?.publicMetadata);
 
   if (!isStaffLikeUserType(userType)) {
