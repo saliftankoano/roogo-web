@@ -1,3 +1,5 @@
+import type { MosaicText } from "@/lib/studio/mosaic";
+
 export type PropertySummary = {
   id: string;
   title: string;
@@ -7,6 +9,8 @@ export type PropertySummary = {
   image: string | null;
   photos: string[];
   live: boolean;
+  /** « Mosaïque animée » poster lines from the listing (price and phone locked). */
+  mosaicText?: MosaicText;
 };
 
 export type ConversationItem = {

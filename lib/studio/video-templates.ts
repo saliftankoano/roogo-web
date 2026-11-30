@@ -5,7 +5,7 @@
 // page, because a HyperFrames composition's length is read from the markup
 // before any script runs. The page is then rendered in the HeyGen cloud.
 
-export type VideoTemplateId = "visite-pov" | "presentateur-coin";
+export type VideoTemplateId = "visite-pov" | "presentateur-coin" | "mosaique-animee";
 
 export const VIDEO_TEMPLATES: { id: VideoTemplateId; label: string; description: string }[] = [
   {
@@ -19,6 +19,13 @@ export const VIDEO_TEMPLATES: { id: VideoTemplateId; label: string; description:
     label: "Présentateur dans le coin",
     description:
       "La vidéo de visite en plein écran, le présentateur qui parle dans un coin, puis le prix et le numéro à appeler.",
+  },
+  {
+    // PRD « Mosaïque animée dans le Studio », approved by Salif 2026-11-29.
+    id: "mosaique-animee",
+    label: "Mosaïque animée",
+    description:
+      "Les photos du bien en mosaïque, chacune s'agrandit à son tour pendant la voix off, puis l'affiche entière avec le prix et le numéro.",
   },
 ];
 
@@ -460,10 +467,12 @@ export function videoDownloadName(label: string, fallbackTitle = ""): string {
       ? "Fin de vidéo"
       : /^présentateur/i.test(kind) || /présentateur/i.test(fallbackTitle)
         ? "Visite avec présentateur"
-        : "Visite du bien";
+        : /^mosaïque/i.test(kind) || /mosaïque/i.test(fallbackTitle)
+          ? "Mosaïque animée"
+          : "Visite du bien";
   const clean = (text: string) =>
     text.replace(/[^\p{L}\p{N} ,'()-]/gu, " ").replace(/\s+/g, " ").trim();
-  const subject = clean(place || (kind && !/^(visite pov|fin seule|présentateur)$/i.test(kind) ? kind : ""));
+  const subject = clean(place || (kind && !/^(visite pov|fin seule|présentateur|mosaïque)$/i.test(kind) ? kind : ""));
   return subject ? `Roogo - ${subject} - ${what}.mp4` : `Roogo - ${what}.mp4`;
 }
 
@@ -729,7 +738,9 @@ export function buildPresenterCorner(input: PresenterCornerInput): {
 /** The title a finished render gets in the project, from what was rendered. */
 export function videoArtifactTitle(input: { mode?: string; template?: string }): string {
   if (input.mode === "outro") return "Fin seule";
-  return input.template === "presentateur-coin" ? "Vidéo du bien (Présentateur)" : "Vidéo du bien (Visite POV)";
+  if (input.template === "presentateur-coin") return "Vidéo du bien (Présentateur)";
+  if (input.template === "mosaique-animee") return "Vidéo du bien (Mosaïque animée)";
+  return "Vidéo du bien (Visite POV)";
 }
 
 /** A filmed clip as GET /api/admin/studio/media lists it (FieldMediaDto in lib/studio/field-media.ts). */

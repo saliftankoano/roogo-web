@@ -1,3 +1,4 @@
+import type { MosaicText } from "@/lib/studio/mosaic";
 // Turns a listing row into the facts the Studio chat may use when writing a
 // voice-over. Pure: the label helpers are passed in so this file can be
 // tested without the app's import aliases.
@@ -44,6 +45,8 @@ export type PropertySummary = {
   image: string | null;
   photos: string[];
   live: boolean;
+  /** « Mosaïque animée » poster lines from the listing (only where the editor needs them). */
+  mosaicText?: MosaicText;
 };
 
 function offerLabel(row: PropertyRow): string {
