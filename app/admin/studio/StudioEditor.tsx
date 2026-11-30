@@ -14,6 +14,7 @@ import {
   LockSimpleIcon,
   MusicNotesIcon,
   PauseIcon,
+  PlayCircleIcon,
   PlayIcon,
   PlusIcon,
   RewindIcon,
@@ -848,6 +849,7 @@ export function StudioEditor({
       templateId={templateId}
       onTemplate={canWrite ? chooseTemplate : undefined}
       description={mode === "outro" ? `${OUTRO_ONLY_SECONDS} s à ajouter à la fin d'une vidéo filmée sur place.` : template.description}
+      trainingUrl={mode === "outro" ? undefined : template.trainingVideoUrl}
       mode={mode}
       onMode={isMosaic ? undefined : setMode}
       action={action}
@@ -1234,6 +1236,7 @@ function EditorFrame({
   templateId,
   onTemplate,
   description,
+  trainingUrl,
   mode,
   onMode,
   action,
@@ -1243,6 +1246,7 @@ function EditorFrame({
   templateId?: VideoTemplateId;
   onTemplate?: (id: VideoTemplateId) => void;
   description?: string;
+  trainingUrl?: string;
   mode?: "full" | "outro";
   onMode?: (mode: "full" | "outro") => void;
   action?: {
@@ -1320,7 +1324,22 @@ function EditorFrame({
             ))}
           </div>
         )}
-        {description && <span className="order-last hidden basis-full truncate text-xs text-neutral-500 lg:block">{description}</span>}
+        {(description || trainingUrl) && (
+          <div className="order-last flex min-w-0 basis-full items-center gap-3 text-xs">
+            {description && <span className="hidden min-w-0 truncate text-neutral-500 lg:block">{description}</span>}
+            {trainingUrl && (
+              <a
+                href={trainingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
+              >
+                <PlayCircleIcon size={14} weight="bold" aria-hidden />
+                Voir la vidéo de formation
+              </a>
+            )}
+          </div>
+        )}
         {action ? (
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             {action.status && (
