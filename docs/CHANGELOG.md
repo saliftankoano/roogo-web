@@ -8,6 +8,7 @@ Unreleased work, including the ROO-20 draft PRs, is tracked in [ROADMAP.md](./RO
 
 ## 2026-11-30
 
+- **Training video link for « Mosaïque animée »** (web, branch `feat/mosaique-lien-formation`): the Éditeur vidéo shows « Voir la vidéo de formation » under the Mosaïque animée description. It opens the unlisted staff training video on YouTube in a new tab. The link lives in `VIDEO_TEMPLATES` (`trainingVideoUrl`), so other templates can get one later.
 - **Studio template « Mosaïque animée »** (web, branch `feat/studio-mosaique-animee`, no migration): a third video template in the Éditeur vidéo. The listing's photos sit in a mosaic poster with the price and phone; each photo grows from its tile to a large frame in turn during the voice-over, then goes back; the video opens and closes on the full poster. Five formats (« Bord à bord » 6 photos, « Tirages posés » 5, « Bento sur fond nuit » 6, « Trois bandes » 4, « Une géante + deux portraits » 3), default order top to bottom with the small row right to left. Staff choose the format, reorder photos, name rooms, and edit three poster lines (« Petite ligne », « Titre », « Détails »); price, unit, terms and phone always come from the listing. Settings are kept in the browser per project. Rules in `lib/studio/mosaic.ts` with tests. PRD approved by Salif 2026-11-29; first HeyGen render checked 2026-11-30 (22.8 s, about 30 FCFA). [How it works](./SYSTEM.md#how-does-a-studio-video-get-made-and-stored).
 
 ## 2026-11-29
