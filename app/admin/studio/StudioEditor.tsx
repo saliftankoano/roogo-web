@@ -55,6 +55,17 @@ import {
   VIDEO_SIZE,
 } from "@/lib/studio/video-templates";
 import { mergeOrder, moveItem } from "@/lib/studio/photo-order";
+import { EDITABLE_TEXT, NAME_MAX, TEXT_MAX, cleanLine, mosaicLayout, planMosaic, type MosaicText } from "@/lib/studio/mosaic";
+import {
+  MosaicFormatPicker,
+  MosaicPhotoList,
+  MosaicPreview,
+  MosaicTextEditor,
+  readMosaic,
+  writeMosaic,
+  EMPTY_MOSAIC,
+  type MosaicSettings,
+} from "./MosaicPanels";
 import { OutroEditor } from "./OutroEditor";
 import { MusicPanel, type MusicTrack } from "./MusicPanel";
 import type { Artifact, PropertySummary } from "./studio-types";
@@ -283,6 +294,7 @@ export function StudioEditor({
   );
   const template = VIDEO_TEMPLATES.find((t) => t.id === templateId) ?? VIDEO_TEMPLATES[0];
   const isPresenter = templateId === "presentateur-coin";
+  const isMosaic = templateId === "mosaique-animee";
   // The newest finished video of this project, offered for download in the header.
   const latestVideo = ordered
     .filter((a) => a.kind === "video" && a.downloadUrl)
@@ -324,14 +336,83 @@ export function StudioEditor({
     setPhotos(mergeOrder(readOrder(conversationId), listingPhotos));
   }, [conversationId, listingPhotos]);
 
+  /* ---- « Mosaïque animée » (PRD approved by Salif, 2026-11-29) ---- */
+  const [mosaicSettings, setMosaicSettings] = useState<MosaicSettings>(EMPTY_MOSAIC);
+  useEffect(() => setMosaicSettings(readMosaic(conversationId)), [conversationId]);
+  const changeMosaic = useCallback(
+    (patch: (current: MosaicSettings) => MosaicSettings) => {
+      setMosaicSettings((current) => {
+        const next = patch(current);
+        writeMosaic(conversationId, next);
+        return next;
+      });
+    },
+    [conversationId],
+  );
+  const mosaicCount = mosaicLayout(mosaicSettings.layout).slots.length;
+  const mosaicPhotos = useMemo(
+    () => photos.slice(0, mosaicCount).map((src) => ({ src, name: cleanLine(mosaicSettings.names[src] ?? "", NAME_MAX) })),
+    [photos, mosaicCount, mosaicSettings.names],
+  );
+  const listingMosaicText = useMemo<MosaicText | null>(
+    () =>
+      property
+        ? (property.mosaicText ?? {
+            kicker: [property.offer, property.place].filter(Boolean).join(" · "),
+            title: property.title,
+            facts: "",
+            price: property.price,
+            unit: "",
+            terms: "",
+            phone: CONTACT_NUMBER,
+            contact: "Appel ou WhatsApp · roogobf.com",
+          })
+        : null,
+    [property],
+  );
+  const mosaicText = useMemo<MosaicText | null>(
+    () => (listingMosaicText ? { ...listingMosaicText, ...mosaicSettings.text } : null),
+    [listingMosaicText, mosaicSettings.text],
+  );
+  // The preview shows the lines exactly as the render will (no em dash, no emoji), while the inputs keep what was typed.
+  const mosaicPreviewText = useMemo<MosaicText | null>(() => {
+    if (!mosaicText) return null;
+    const cleaned = { ...mosaicText };
+    for (const key of EDITABLE_TEXT) cleaned[key] = cleanLine(mosaicText[key], TEXT_MAX);
+    return cleaned;
+  }, [mosaicText]);
+  const mosaicPlan = useMemo(
+    () =>
+      planMosaic({
+        count: mosaicPhotos.length,
+        voiceSeconds: withVoice ? voiceSeconds : undefined,
+        voiceDelay,
+        script: script?.text ?? undefined,
+        names: mosaicPhotos.map((p) => p.name),
+      }),
+    [mosaicPhotos, withVoice, voiceSeconds, voiceDelay, script?.text],
+  );
+
   // With a voice, the video lasts as long as the voice; without one, the photos set the pace.
   const silent = silentTiming(Math.min(photos.length, 12));
-  const total = withVoice ? Math.round((voiceDelay + voiceSeconds + TAIL) * 100) / 100 : silent.total;
-  const outroFrom = withVoice ? outroStart(voiceSeconds, script?.text, voiceDelay) : silent.outroFrom;
+  const total = isMosaic
+    ? mosaicPlan.total
+    : withVoice
+      ? Math.round((voiceDelay + voiceSeconds + TAIL) * 100) / 100
+      : silent.total;
+  const outroFrom = isMosaic
+    ? mosaicPlan.closeFrom
+    : withVoice
+      ? outroStart(voiceSeconds, script?.text, voiceDelay)
+      : silent.outroFrom;
 
   // "Vidéo complète" builds the whole Visite POV; "Fin seule" makes only the outro,
   // for videos the team filmed in person (Salif, 2026-10-10).
   const [mode, setMode] = useState<"full" | "outro">("full");
+  // The mosaic has no « Fin seule »: its last seconds are the full poster.
+  useEffect(() => {
+    if (isMosaic) setMode("full");
+  }, [isMosaic]);
   const presenterMode = isPresenter && mode === "full";
   const [showPresenterOutro, setShowPresenterOutro] = useState(false);
 
@@ -517,7 +598,21 @@ export function StudioEditor({
     [conversationId],
   );
 
-  const shots = useMemo(() => planShots(photos, outroFrom), [photos, outroFrom]);
+  const shots = useMemo<Shot[]>(
+    () =>
+      isMosaic
+        ? mosaicPlan.focuses.map((f) => ({
+            src: mosaicPhotos[f.index]?.src ?? "",
+            start: f.start,
+            end: f.end,
+            zoom: [1, 1],
+            pan: [0, 0],
+            y: 0,
+            chip: null,
+          }))
+        : planShots(photos, outroFrom),
+    [isMosaic, mosaicPlan, mosaicPhotos, photos, outroFrom],
+  );
 
   /* ---- playback clock ---- */
   const [time, setTime] = useState(0);
@@ -633,6 +728,7 @@ export function StudioEditor({
   const inOutro = time >= outroFrom;
   const shotIndex = inOutro ? -1 : shots.findIndex((s) => time >= s.start && time < s.end);
   const shot = shotIndex >= 0 ? shots[shotIndex] : null;
+  const mosaicFocus = isMosaic ? (mosaicPlan.focuses.find((f) => time >= f.start && time < f.end)?.index ?? -1) : -1;
 
   const renderSeconds = mode === "outro" ? OUTRO_ONLY_SECONDS : presenterMode ? (presenterPlan?.total ?? 0) : total;
   const estimateUsd = estimateVideoCostUsd(renderSeconds);
@@ -654,6 +750,8 @@ export function StudioEditor({
       ? "Ajoutez une voix off ou une musique"
       : mode === "full" && !isPresenter && photos.length === 0
         ? "Ce bien n'a pas de photo"
+        : isMosaic && photos.length < mosaicCount
+          ? `Ce format demande ${mosaicCount} photos`
         : videoRemainingUsd !== null && estimateUsd > videoRemainingUsd
           ? "Budget vidéo du mois atteint"
           : null;
@@ -670,7 +768,9 @@ export function StudioEditor({
           mode,
           templateId,
           ...(presenterMode ? { walkthroughMediaId: walkClip?.id, presenterMediaId: presenterClip?.id } : {}),
-          photos,
+          ...(isMosaic
+            ? { layout: mosaicSettings.layout, photos: mosaicPhotos, text: mosaicSettings.text }
+            : { photos }),
           voice_delay: voiceDelay,
           use_voice: mix.useVoice,
           voice_level: mix.voiceLevel,
@@ -749,7 +849,7 @@ export function StudioEditor({
       onTemplate={canWrite ? chooseTemplate : undefined}
       description={mode === "outro" ? `${OUTRO_ONLY_SECONDS} s à ajouter à la fin d'une vidéo filmée sur place.` : template.description}
       mode={mode}
-      onMode={setMode}
+      onMode={isMosaic ? undefined : setMode}
       action={action}
     >
       <div className="relative grid md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
@@ -787,6 +887,56 @@ export function StudioEditor({
           >
           {/* Spacing lives inside the fold so it collapses with it. */}
           <div className="space-y-4 pb-4">
+          {isMosaic && mosaicText ? (
+            <>
+              <section className="space-y-2">
+                <h3 className="px-1 text-xs font-semibold text-neutral-500">Format</h3>
+                <MosaicFormatPicker
+                  value={mosaicSettings.layout}
+                  disabled={!canWrite}
+                  onChange={(layout) => changeMosaic((current) => ({ ...current, layout }))}
+                />
+              </section>
+              <section className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2 px-1">
+                  <h3 className="text-xs font-semibold text-neutral-500">Ordre d&apos;agrandissement</h3>
+                  <span className="text-[11px] text-neutral-400">
+                    {Math.min(photos.length, mosaicCount)} / {mosaicCount}
+                  </span>
+                </div>
+                {photos.length < mosaicCount && (
+                  <p className="rounded-lg bg-amber-50 px-2 py-2 text-xs text-amber-900">
+                    Ce format demande {mosaicCount} photos et le bien en a {photos.length}. Choisissez un format plus petit.
+                  </p>
+                )}
+                <MosaicPhotoList
+                  photos={photos}
+                  count={mosaicCount}
+                  names={mosaicSettings.names}
+                  activeIndex={mosaicFocus}
+                  canWrite={canWrite}
+                  onMove={(from, to) => {
+                    if (to >= 0 && to < photos.length) reorder(from, to);
+                  }}
+                  onName={(src, name) =>
+                    changeMosaic((current) => ({ ...current, names: { ...current.names, [src]: name } }))
+                  }
+                />
+              </section>
+              <section className="space-y-2">
+                <h3 className="px-1 text-xs font-semibold text-neutral-500">Texte de l&apos;affiche</h3>
+                <MosaicTextEditor
+                  text={mosaicText}
+                  canWrite={canWrite}
+                  edited={Object.keys(mosaicSettings.text).length > 0}
+                  onChange={(key, value) =>
+                    changeMosaic((current) => ({ ...current, text: { ...current.text, [key]: value } }))
+                  }
+                  onReset={() => changeMosaic((current) => ({ ...current, text: {} }))}
+                />
+              </section>
+            </>
+          ) : (
           <section className="space-y-2">
             <div className="flex items-baseline justify-between gap-2 px-1">
               <h3 className="text-xs font-semibold text-neutral-500">Photos du bien ({photos.length})</h3>
@@ -798,6 +948,7 @@ export function StudioEditor({
               <PhotoOrder photos={photos} activeIndex={shot ? photos.indexOf(shot.src) : -1} canWrite={canWrite} onMove={reorder} />
             )}
           </section>
+          )}
 
           <section className="space-y-1.5">
             <h3 className="px-1 text-xs font-semibold text-neutral-500">Voix off</h3>
@@ -960,6 +1111,8 @@ export function StudioEditor({
             )}
           </section>
 
+          {/* The mosaic ends on its own poster, so it has no separate end card. */}
+          {!isMosaic && (
           <section className="space-y-2">
             <h3 className="px-1 text-xs font-semibold text-neutral-500">
               {mode === "outro" ? "La fin" : "Fin de la vidéo"}
@@ -968,6 +1121,7 @@ export function StudioEditor({
               <OutroEditor outro={outro} photos={listingPhotos} canWrite={canWrite} onChange={changeOutro} onReset={resetOutro} />
             )}
           </section>
+          )}
           </div>
         </aside>
 
@@ -975,7 +1129,15 @@ export function StudioEditor({
           {/* Absolute so the 9:16 frame takes the pane's height, never more. */}
           <div className="absolute inset-4 flex items-center justify-center">
           <div className="relative aspect-[9/16] h-full max-h-[520px] overflow-hidden rounded-2xl bg-neutral-900 shadow-lg">
-            {presenterMode && !showPresenterOutro ? (
+            {isMosaic && mode === "full" && mosaicPreviewText ? (
+              <MosaicPreview
+                layout={mosaicSettings.layout}
+                photos={mosaicPhotos}
+                text={mosaicPreviewText}
+                plan={mosaicPlan}
+                time={time}
+              />
+            ) : presenterMode && !showPresenterOutro ? (
               <PresenterLayoutPreview walkName={walkClip?.fileName ?? null} presenterName={presenterClip?.fileName ?? null} />
             ) : (mode === "outro" || (presenterMode ? showPresenterOutro : inOutro)) && outro ? (
               <OutroPreview outro={outro} />
@@ -985,7 +1147,7 @@ export function StudioEditor({
               <span className="absolute inset-0 flex items-center justify-center text-xs text-neutral-400">Aucune photo</span>
             )}
             {/* The corner watermark steps aside during the outro, which shows the full logo. */}
-            {mode === "full" && !(presenterMode ? showPresenterOutro : inOutro) && (
+            {mode === "full" && !isMosaic && !(presenterMode ? showPresenterOutro : inOutro) && (
               <span className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-white/90 shadow">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/logo.png?v=2" alt="" className="size-5 object-contain" />
@@ -1035,6 +1197,7 @@ export function StudioEditor({
           shots={shots}
           total={total}
           outroFrom={outroFrom}
+          endLabel={isMosaic ? "Affiche entière" : undefined}
           voiceSeconds={voiceSeconds}
           voiceDelay={voiceDelay}
           onMoveVoice={canWrite && withVoice ? moveVoice : undefined}
@@ -1542,6 +1705,7 @@ const TRACK = "h-9";
 
 function Timeline({
   shots,
+  endLabel = "Fin fixe",
   total,
   outroFrom,
   voiceSeconds,
@@ -1561,6 +1725,8 @@ function Timeline({
   onKey,
 }: {
   shots: Shot[];
+  /** The label of the last block (the outro, or the mosaic's full poster). */
+  endLabel?: string;
   total: number;
   outroFrom: number;
   voiceSeconds: number;
@@ -1713,7 +1879,7 @@ function Timeline({
                 style={{ left: pct(outroFrom), width: pct(total - outroFrom) }}
               >
                 <LockSimpleIcon size={11} weight="bold" className="shrink-0" />
-                <span className="truncate">Fin fixe</span>
+                <span className="truncate">{endLabel}</span>
               </span>
             </div>
             <div className={cn("relative", TRACK)}>

@@ -16,6 +16,17 @@ import { toPropertySummary } from "@/lib/studio/property-context";
 import { STUDIO_BUCKET, getVideoCapUsd } from "@/lib/studio/server";
 import { signedFieldMediaUrl } from "@/lib/studio/field-media";
 import {
+  EDITABLE_TEXT,
+  NAME_MAX,
+  TEXT_MAX,
+  buildMosaique,
+  cleanLine,
+  defaultMosaicText,
+  isMosaicLayoutId,
+  mosaicLayout,
+  type MosaicPhoto,
+} from "@/lib/studio/mosaic";
+import {
   MAX_PRESENTER_SECONDS,
   MIN_CLIP_SECONDS,
   buildOutroOnly,
@@ -196,10 +207,31 @@ async function prepare(
     };
   }
 
-  const photos = Array.isArray(body.photos)
-    ? (body.photos as unknown[]).filter((p): p is string => typeof p === "string" && allowed.has(p)).slice(0, 12)
-    : [];
-  if (!photos.length) return { ok: false, status: 400, error: "Ce bien n'a pas de photo utilisable." };
+  // « Mosaïque animée » (PRD approved by Salif, 2026-11-29): exactly the format's
+  // photo count, each a photo of this listing with a short room name.
+  let mosaic: { layout: Parameters<typeof buildMosaique>[0]["layout"]; photos: MosaicPhoto[] } | null = null;
+  let photos: string[] = [];
+  if (template === "mosaique-animee") {
+    if (!isMosaicLayoutId(body.layout)) return { ok: false, status: 400, error: "Choisissez un format de mosaïque." };
+    const needed = mosaicLayout(body.layout).slots.length;
+    const sentPhotos = Array.isArray(body.photos) ? (body.photos as unknown[]) : [];
+    const picked: MosaicPhoto[] = [];
+    for (const p of sentPhotos) {
+      const src = typeof p === "string" ? p : p && typeof p === "object" ? (p as { src?: unknown }).src : null;
+      if (typeof src !== "string" || !allowed.has(src)) continue;
+      const name = p && typeof p === "object" && typeof (p as { name?: unknown }).name === "string" ? (p as { name: string }).name : "";
+      picked.push({ src, name: cleanLine(name, NAME_MAX) });
+    }
+    if (picked.length < needed) {
+      return { ok: false, status: 400, error: `Ce format demande ${needed} photos du bien.` };
+    }
+    mosaic = { layout: body.layout, photos: picked.slice(0, needed) };
+  } else {
+    photos = Array.isArray(body.photos)
+      ? (body.photos as unknown[]).filter((p): p is string => typeof p === "string" && allowed.has(p)).slice(0, 12)
+      : [];
+    if (!photos.length) return { ok: false, status: 400, error: "Ce bien n'a pas de photo utilisable." };
+  }
 
   const { data: artifacts } = await supabaseAdmin
     .from("studio_artifacts")
@@ -223,6 +255,30 @@ async function prepare(
     const { data: signed } = await supabaseAdmin.storage.from(STUDIO_BUCKET).createSignedUrl(voice.output_path!, 3 * 3600);
     if (!signed?.signedUrl) return { ok: false, status: 500, error: "La voix off n'est pas accessible." };
     voiceUrl = signed.signedUrl;
+  }
+
+  if (mosaic) {
+    // Price, unit, terms and phone always come from the listing; only the three
+    // descriptive lines can be edited.
+    const text = defaultMosaicText(row, propertyLabels, CONTACT_PHONE);
+    const sentText = (body.text ?? {}) as Record<string, unknown>;
+    for (const key of EDITABLE_TEXT) {
+      if (typeof sentText[key] === "string") text[key] = cleanLine(sentText[key] as string, TEXT_MAX);
+    }
+    const built = buildMosaique({
+      layout: mosaic.layout,
+      photos: mosaic.photos,
+      text,
+      logoUrl: LOGO_URL,
+      voiceUrl,
+      voiceSeconds,
+      voiceDelay: clampVoiceDelay(Number(body.voice_delay)),
+      voiceLevel,
+      script: script?.text ?? undefined,
+      musicUrl,
+      musicLevel,
+    });
+    return { ok: true, job: { html: built.html, durationSeconds: built.durationSeconds, mode, template, title: `Mosaïque · ${shortTitle}` } };
   }
 
   const built = buildVisitePov({

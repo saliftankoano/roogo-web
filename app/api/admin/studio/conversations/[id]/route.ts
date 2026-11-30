@@ -16,6 +16,8 @@ import { STUDIO_BUCKET } from "@/lib/studio/server";
 import { isVoiceUsable } from "@/lib/studio/voices";
 import { loadVoiceByKey } from "@/lib/studio/voices-server";
 import { videoDownloadName } from "@/lib/studio/video-templates";
+import { defaultMosaicText } from "@/lib/studio/mosaic";
+import { CONTACT_PHONE } from "@/lib/studio/poster-prompt";
 
 export async function OPTIONS(req: Request) {
   return corsOptions(req);
@@ -108,7 +110,9 @@ export async function GET(req: Request, { params }: Ctx) {
         voiceKey: conv.voice_key,
         isMine: conv.user_id === staff.id,
       },
-      property: property ? toPropertySummary(property, propertyLabels) : null,
+      property: property
+        ? { ...toPropertySummary(property, propertyLabels), mosaicText: defaultMosaicText(property, propertyLabels, CONTACT_PHONE) }
+        : null,
       messages: (messages ?? []).map((m) => ({
         id: m.id,
         role: m.role,

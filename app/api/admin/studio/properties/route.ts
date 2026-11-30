@@ -9,6 +9,8 @@ import {
   PROPERTY_COLUMNS,
   propertyLabels,
 } from "@/lib/studio/conversations-server";
+import { defaultMosaicText } from "@/lib/studio/mosaic";
+import { CONTACT_PHONE } from "@/lib/studio/poster-prompt";
 
 export async function OPTIONS(req: Request) {
   return corsOptions(req);
@@ -84,6 +86,10 @@ export async function GET(req: Request) {
     const { data: refRows } = await supabaseAdmin.from("properties").select("id, reference").in("id", rows.map((r) => r.id));
     for (const r of refRows ?? []) if (r.reference) refs.set(r.id as string, r.reference as string);
   }
-  const properties = rows.map((row) => ({ ...toPropertySummary(row, propertyLabels), reference: refs.get(row.id) ?? null }));
+  const properties = rows.map((row) => ({
+    ...toPropertySummary(row, propertyLabels),
+    mosaicText: defaultMosaicText(row, propertyLabels, CONTACT_PHONE),
+    reference: refs.get(row.id) ?? null,
+  }));
   return cors(NextResponse.json({ properties }), req);
 }
