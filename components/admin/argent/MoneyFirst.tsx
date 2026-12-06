@@ -64,7 +64,7 @@ function MoneyCard({ initial, isFounder }: { initial: MoneySummary | null; isFou
   const goalPct = goal?.target ? Math.min(100, Math.round((goal.collected / goal.target) * 100)) : 0;
   useEffect(() => {
     if (!bar.current || prefersReducedMotion()) return;
-    const t = gsap.fromTo(bar.current, { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: "power3.out", transformOrigin: "left center", delay: 0.2 });
+    const t = gsap.fromTo(bar.current, { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: "power3.out", transformOrigin: "left center", delay: 0.2 });
     return () => {
       t.kill();
     };

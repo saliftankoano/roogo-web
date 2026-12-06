@@ -26,23 +26,23 @@ export function CabaneRoogo({ state = "calme", size = 96, label, className }: { 
     if (reduced() || !hut.current) return;
     const ctx = gsap.context(() => {
       if (state === "attente") {
-        gsap.to(hut.current, { scale: 1.05, duration: 0.9, ease: "sine.inOut", yoyo: true, repeat: -1 });
-        gsap.to(shadow.current, { scaleX: 0.9, opacity: 0.25, duration: 0.9, ease: "sine.inOut", yoyo: true, repeat: -1 });
+        gsap.to(hut.current, { scale: 1.04, duration: 0.5, ease: "sine.inOut", repeatDelay: 0.15, yoyo: true, repeat: -1 });
+        gsap.to(shadow.current, { scaleX: 0.9, opacity: 0.25, duration: 0.5, ease: "sine.inOut", repeatDelay: 0.15, yoyo: true, repeat: -1 });
       }
       if (state === "succes") {
         const tl = gsap.timeline();
         tl.fromTo(hut.current, { y: 0 }, { y: -size * 0.22, duration: 0.22, ease: "power2.out" })
           .to(hut.current, { y: 0, duration: 0.34, ease: "bounce.out" })
           .fromTo(shadow.current, { scaleX: 0.7 }, { scaleX: 1, duration: 0.34, ease: "power2.out" }, "<")
-          .fromTo(check.current, { scale: 0, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.3, ease: "back.out(2.2)" }, "-=0.2");
+          .fromTo(check.current, { scale: 0.98, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.3, ease: "power2.out" }, "-=0.2");
       }
       if (state === "fumee" || state === "succes") {
         const puffs = smoke.current?.querySelectorAll("span");
         if (puffs?.length) {
           gsap.fromTo(
             puffs,
-            { y: 0, x: 0, scale: 0.4, autoAlpha: 0 },
-            { y: -size * 0.4, x: (i) => (i % 2 ? 6 : -4), scale: 1.2, autoAlpha: 0.7, duration: 1.1, ease: "sine.out", stagger: 0.25, repeat: state === "fumee" ? -1 : 0, repeatDelay: 0.6, onComplete: () => { gsap.to(puffs, { autoAlpha: 0, duration: 0.4 }); } },
+            { y: 0, x: 0, scale: 0.98, autoAlpha: 0 },
+            { y: -size * 0.4, x: (i) => (i % 2 ? 6 : -4), scale: 1.2, autoAlpha: 0.7, duration: 0.5, ease: "sine.out", stagger: 0.2, repeat: state === "fumee" ? -1 : 0, repeatDelay: 0.6, onComplete: () => { gsap.to(puffs, { autoAlpha: 0, duration: 0.4 }); } },
           );
         }
       }
