@@ -81,7 +81,10 @@ export type StaffCapability =
   | "prospects.call"
   | "callGoals.manage"
   | "team.manage"
-  | "demand.view";
+  | "demand.view"
+  | "sales3d.manage"
+  | "sales3d.approvePrice"
+  | "money.setRate";
 
 type LevelList = readonly EffectiveStaffLevel[];
 
@@ -140,6 +143,14 @@ export const STAFF_CAPABILITY_MATRIX: Record<StaffCapability, LevelList> = {
   // Every staff member (Salif, 2026-11-29: « let everyone as staff see
   // demandes »; replaces the per-person access of the PRD).
   "demand.view": [F, D, A, C, S, L],
+  // Ventes 3D: record a business 3D sale, its payment plan, payments,
+  // receipts and contract (PRDs approved for build by Salif, 2026-12-06:
+  // « the director level and founder level need to have the ability to add a sale »).
+  "sales3d.manage": [F, D],
+  // A package below the tier waits for the founder before a contract is made.
+  "sales3d.approvePrice": [F],
+  // The USD reading rate (1 USD = 550 FCFA by default): founder only.
+  "money.setRate": [F],
 };
 
 /**

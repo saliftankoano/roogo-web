@@ -83,7 +83,7 @@ export const LEVEL_CARDS: LevelCard[] = [
  * (the "legacy" level of lib/staff-access.ts); once it is on, it acts as
  * Conseiller(ère). The test checks LEGACY_MISSING against the code.
  */
-export const LEGACY_MISSING = ["callGoals.manage", "finances.view", "listings.publishWithoutSaleChecks", "settings.manage", "studio.moderateGlossary", "team.manage"];
+export const LEGACY_MISSING = ["callGoals.manage", "finances.view", "listings.publishWithoutSaleChecks", "money.setRate", "sales3d.approvePrice", "sales3d.manage", "settings.manage", "studio.moderateGlossary", "team.manage"];
 
 export const UNLEVELED = {
   title: "Compte staff sans niveau",
@@ -991,6 +991,77 @@ export const AREAS: Area[] = [
         enforcedBy: ["serveur", "page", "menu"],
         files: ["app/api/admin/pricing/route.ts", "app/admin/parametres/page.tsx", "lib/navigation/adminNav.ts"],
         titleMatters: true,
+      },
+    ],
+  },
+  {
+    id: "ventes-3d",
+    title: "Ventes 3D et devise",
+    intro: "Les visites 3D vendues, leurs tranches, reçus et contrats. Les montants se lisent en FCFA ou en USD au taux fixé par le Fondateur.",
+    rules: [
+      {
+        id: "sales3d",
+        action: "Enregistrer une vente 3D, marquer une tranche payée, faire les reçus et le contrat",
+        detail: "Chaque paiement donne un reçu numéroté. Une tranche marquée payée ne se marque pas deux fois.",
+        access: DIRECTOR_AND_FOUNDER,
+        capability: "sales3d.manage",
+        enforcedBy: ["serveur", "page", "menu"],
+        files: [
+          "app/api/admin/ventes-3d/route.ts",
+          "app/api/admin/ventes-3d/[id]/route.ts",
+          "app/api/admin/ventes-3d/[id]/tranches/[trancheId]/route.ts",
+          "app/api/admin/ventes-3d/[id]/recu/[trancheId]/route.tsx",
+          "app/api/admin/ventes-3d/[id]/contrat/route.tsx",
+          "app/api/admin/ventes-3d/[id]/document/route.ts",
+          "app/admin/ventes-3d/layout.tsx",
+          "lib/navigation/adminNav.ts",
+        ],
+        titleMatters: true,
+      },
+      {
+        id: "sales3d-money",
+        action: "Voir l’argent des visites 3D sur l’Accueil (encaissé, à recevoir)",
+        access: DIRECTOR_AND_FOUNDER,
+        capability: "finances.view",
+        enforcedBy: ["serveur"],
+        files: ["app/api/admin/ventes-3d/resume/route.ts"],
+        titleMatters: true,
+      },
+      {
+        id: "sales3d-price",
+        action: "Accepter ou refuser un prix sous la grille",
+        detail: "Un forfait sous la grille attend le Fondateur. Le contrat ne se fait pas avant sa réponse.",
+        access: FOUNDER_ONLY,
+        capability: "sales3d.approvePrice",
+        enforcedBy: ["serveur"],
+        files: ["app/api/admin/ventes-3d/[id]/route.ts", "lib/ventes-3d/server.ts"],
+        titleMatters: true,
+      },
+      {
+        id: "sales3d-goal",
+        action: "Fixer l’objectif 3D du mois",
+        access: FOUNDER_ONLY,
+        enforcedBy: ["serveur"],
+        files: ["app/api/admin/ventes-3d/objectif/route.ts"],
+        titleMatters: true,
+      },
+      {
+        id: "usd-rate",
+        action: "Changer le taux FCFA/USD",
+        detail: "Tout le monde peut lire en USD. Le taux par défaut est 1 USD = 550 FCFA.",
+        access: FOUNDER_ONLY,
+        capability: "money.setRate",
+        enforcedBy: ["serveur", "page", "menu"],
+        files: ["app/api/admin/taux-usd/route.ts", "app/admin/taux-usd/layout.tsx", "lib/staff-access.ts", "lib/navigation/adminNav.ts"],
+        titleMatters: true,
+      },
+      {
+        id: "usd-read",
+        action: "Lire les montants en USD",
+        access: ALL,
+        enforcedBy: ["serveur"],
+        files: ["app/api/admin/taux-usd/route.ts"],
+        titleMatters: false,
       },
     ],
   },

@@ -5,6 +5,14 @@ out. Newest first. For what shipped and when, see
 [`CHANGELOG.md`](./CHANGELOG.md); for how things work, see
 [`SYSTEM.md`](./SYSTEM.md).
 
+### Ventes 3D: amounts stored in FCFA, USD only a reading; below-tier packages wait for the Fondateur — 2026-12-06
+
+**Decision:** Every 3D sale, instalment, receipt and contract is stored and written in FCFA. USD is a display choice per device, at one team rate kept with its history (`taux_usd`, 550 by default, only the Fondateur changes it, 100 to 2 000). A package price below the tier (15 000 FCFA per space up to 5, then 10 000) waits for the Fondateur's « Accepter » before a contract can be made; a package above the tier needs no approval. Contracts are rendered on demand from saved field versions (`ventes_3d_contrats`), not stored as files; receipts are numbered `V3D-NNN-position` when an instalment is marked paid, and an instalment cannot be marked twice.
+
+**Why:** Salif, 2026-12-06: move the Accueil to money, starting with the 3D visits, and « add the currency near numbers ». Contracts and receipts are legal records in FCFA; a converted figure would drift with the rate. The approval threshold and rate range were the PRDs' recommended answers, taken as approved when Salif said « let's build now ».
+
+**Ruled out:** storing USD amounts; letting the Directeur approve below-tier prices; storing generated PDFs (versions of the fields are enough to re-render them exactly).
+
 ### Web speed: fix the region and Redis first, then the page weight — 2026-11-28
 
 **Decision:** "Every click is slow" was treated as several separate causes, fixed in this order: replace the dead Redis (done 2026-11-28); run the server functions in Frankfurt (`fra1`) next to Supabase, in its own PR ([#139](https://github.com/saliftankoano/roogo-web/pull/139)) so its effect could be measured alone; then the code fixes together ([#138](https://github.com/saliftankoano/roogo-web/pull/138)). Salif first asked for everything in one PR, then chose to ship Frankfurt separately (2026-11-28). The plan was reviewed by a three-round LLM Council ([artifact](https://claude.ai/artifact/UvFwziyySwEKMayPnboDhk)).

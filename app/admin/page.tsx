@@ -7,6 +7,8 @@ import { currentClerkUser } from "@/lib/current-clerk-user";
 import { staffLevelCan } from "@/lib/staff-access";
 import { staffLevelFromMetadata } from "@/lib/staff-access-server";
 import { inboxCounts } from "@/lib/social/inbox-server";
+import { moneySummary } from "@/lib/ventes-3d/server";
+import { followersSummary } from "@/lib/argent/followers-server";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,22 @@ export default async function AdminPage() {
       console.error("[social-inbox] briefing count failed", { message: error?.message });
       return null;
     });
+  // Money first (PRD « Accueil argent d'abord », 2026-12-06): the 3D money
+  // card and the grouped social card for finances.view. Never blocks the
+  // briefing: on failure the cards show their own message.
+  const moneyPromise = currentClerkUser()
+    .then(async (user) => {
+      if (!staffLevelCan(staffLevelFromMetadata(user?.publicMetadata), "finances.view")) return null;
+      const [summary, followers] = await Promise.all([
+        moneySummary("mois").catch((error) => {
+          console.error("[accueil] money summary failed", { message: error?.message });
+          return null;
+        }),
+        followersSummary().catch(() => null),
+      ]);
+      return { summary, followers, isFounder: viewer.isFounder };
+    })
+    .catch(() => null);
   try {
     payload = await getBriefingPayload(viewer);
   } catch (error) {
@@ -45,7 +63,7 @@ export default async function AdminPage() {
   }
   return (
     <div className={urbanist.className}>
-      <BriefingView initial={payload} dayReport={await dayReportPromise} socialInbox={await socialInboxPromise} />
+      <BriefingView initial={payload} dayReport={await dayReportPromise} socialInbox={await socialInboxPromise} money={await moneyPromise} />
     </div>
   );
 }

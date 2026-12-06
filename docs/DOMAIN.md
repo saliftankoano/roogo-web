@@ -495,3 +495,13 @@ and review state independently govern what the user may submit or edit.
 **Why it matters for building:** Public holidays are not skipped yet. Slots come from `STUDIO_PUBLISH_SLOTS`.
 
 **Evidence:** [Decision](./DECISIONS.md#studio-publishing-calendar-founder-approval-and-direct-meta-posting--2026-10-12).
+
+## Ventes 3D and money
+
+### Vente 3D, tranche, reçu
+
+**Meaning:** A **vente 3D** is a business client (restaurant, hotel, venue) who signed for a 3D virtual tour sold by the team, referenced `V3D-NNN`. It is paid in **tranches**, each due at a moment (signature, captation, première version, lien final) or on a date; a tranche marked paid gets a numbered **reçu** `V3D-NNN-position`. **Encaissé** is what the paid tranches brought in; **à recevoir** is what the unpaid tranches of signed, not cancelled sales still owe. Online 3D bookings from the app (`bookings`) are a different thing, counted in « encaissé » on Accueil only.
+
+**Origin:** 2026-12-06 (Salif), « move our mindset towards money metrics ».
+
+**Why it matters for building:** Store amounts in FCFA only; USD is a reading at the team rate (`taux_usd`). A **forfait** below the **grille** (15 000 FCFA per space up to 5, then 10 000) waits for the Fondateur before the contract.

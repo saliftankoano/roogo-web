@@ -21,6 +21,8 @@ import {
   GiftIcon,
   DotsThreeCircleIcon,
   SwatchesIcon,
+  CubeIcon,
+  CurrencyCircleDollarIcon,
 } from "@phosphor-icons/react";
 
 // One list for the staff bar, on admin pages and on public pages alike
@@ -218,6 +220,26 @@ const moreNavItems: AdminNavItem[] = [
     id: "admin-nav-finances",
     icon: ReceiptIcon,
     needs: ["finances.view"],
+  },
+  // Ventes 3D (migration 119): signed visits, instalments, receipts, contracts.
+  {
+    type: "link",
+    label: "Ventes 3D",
+    section: PILOT,
+    href: "/admin/ventes-3d",
+    id: "admin-nav-ventes-3d",
+    icon: CubeIcon,
+    needs: ["sales3d.manage"],
+  },
+  // FCFA/USD rate used by the currency switch; only the founder changes it.
+  {
+    type: "link",
+    label: "Taux USD",
+    section: PILOT,
+    href: "/admin/taux-usd",
+    id: "admin-nav-taux-usd",
+    icon: CurrencyCircleDollarIcon,
+    needs: ["money.setRate"],
   },
   {
     type: "link",
