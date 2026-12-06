@@ -6,6 +6,7 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { openToken, sealToken, tokenKey } from "./token-crypto";
 import {
+  YOUTUBE_ANALYTICS_SCOPE,
   YOUTUBE_UPLOAD_SCOPE,
   fetchYouTubeChannel,
   hasScope,
@@ -72,6 +73,8 @@ export type YouTubeStatus = {
   testingMode: boolean;
   /** youtube.upload was granted (needed by « Publier partout »). */
   canUpload: boolean;
+  /** yt-analytics.readonly was granted (watch time and curves on « Ce qui marche »). */
+  canAnalytics: boolean;
 };
 
 export async function getYouTubeStatus(): Promise<YouTubeStatus> {
@@ -93,6 +96,7 @@ export async function getYouTubeStatus(): Promise<YouTubeStatus> {
     refreshExpiresAt: row?.refresh_expires_at ?? null,
     testingMode: row ? looksLikeTestingMode(row.refresh_expires_at, row.connected_at) : false,
     canUpload: row ? hasScope(row.scope, YOUTUBE_UPLOAD_SCOPE) : false,
+    canAnalytics: row ? hasScope(row.scope, YOUTUBE_ANALYTICS_SCOPE) : false,
   };
 }
 

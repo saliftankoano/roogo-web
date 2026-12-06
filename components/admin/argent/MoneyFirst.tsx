@@ -189,7 +189,7 @@ function GoalSetter({ current, onSaved }: { current: number | null; onSaved: () 
 
 function SocialCard({ followers }: { followers: FollowersSummary | null }) {
   return (
-    <Link href="/admin/studio/statistiques" aria-label="Nos réseaux, voir les statistiques" className="group block rounded-[26px] bg-white px-5 py-5 text-[#1F1A16] sm:px-6">
+    <Link href="/admin/studio/ce-qui-marche" aria-label="Nos réseaux, voir ce qui marche" className="group block rounded-[26px] bg-white px-5 py-5 text-[#1F1A16] sm:px-6">
       <div className="flex items-center justify-between">
         <h2 className="text-[13px] font-extrabold uppercase tracking-[0.06em] text-[#6B625B]">Nos réseaux</h2>
         <ArrowRightIcon size={18} weight="bold" className="text-[#6B625B] transition-transform group-hover:translate-x-1" />
@@ -215,6 +215,12 @@ function SocialCard({ followers }: { followers: FollowersSummary | null }) {
               </li>
             ))}
           </ul>
+          {followers.bestFormat && (
+            <p className="mt-5 text-sm font-semibold text-[#4A4540]">
+              Ce qui marche en ce moment : <span className="font-extrabold text-[#8A4924]">{followers.bestFormat.label}</span>
+              {followers.bestFormat.avgViews !== null ? `, ${count(followers.bestFormat.avgViews)} vues en moyenne sur 30 jours.` : "."}
+            </p>
+          )}
         </>
       ) : (
         <p className="mt-4 text-sm font-semibold text-[#4A4540]">Les abonnés n’ont pas pu se charger.</p>

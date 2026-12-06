@@ -496,6 +496,16 @@ and review state independently govern what the user may submit or edit.
 
 **Evidence:** [Decision](./DECISIONS.md#studio-publishing-calendar-founder-approval-and-direct-meta-posting--2026-10-12).
 
+## Ce qui marche (social video performance)
+
+### Format, accroche, durée moyenne vue
+
+**Meaning:** On Studio > Ce qui marche, a video's **format** is the kind of video we made (Sketch humour, Visite POV, Appel propriétaires, Éducatif, VSL, Visite 3D, Carrousel, Autre). The **accroche** (hook) is the share of viewers still watching at 3 seconds, read on the network's audience curve. **Durée moyenne vue** is the average watch time. « Non fourni par TikTok » means the network never gives that number; it is never shown as 0.
+
+**Origin:** 2026-12-06 (Salif), « what type of content is working best ».
+
+**Why it matters for building:** Format is stored with its source (`studio`, `equipe`, `suggestion`); never overwrite an `equipe` value. Keep NULL for numbers a network does not give.
+
 ## Ventes 3D and money
 
 ### Vente 3D, tranche, reçu

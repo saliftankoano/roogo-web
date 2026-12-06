@@ -4,12 +4,38 @@
 // Statistiques). Read-only.
 
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { FORMAT_LABELS, bestFormat, type VideoFormat } from "@/lib/social/videos";
 
 export const FOLLOWER_METRICS = ["tiktok_followers", "facebook_followers", "instagram_followers", "youtube_subscribers"] as const;
 export type FollowerMetric = (typeof FOLLOWER_METRICS)[number];
 
 export type NetworkCount = { metric: FollowerMetric; value: number | null; gain30: number | null; measuredOn: string | null };
-export type FollowersSummary = { networks: NetworkCount[]; total: number; gain30: number };
+export type BestFormat = { label: string; avgViews: number | null; count: number };
+export type FollowersSummary = { networks: NetworkCount[]; total: number; gain30: number; bestFormat: BestFormat | null };
+
+/**
+ * The format with the most average views among the videos posted in the last
+ * 30 days (PRD « Ce qui marche sur nos réseaux » 5.9), from social_videos
+ * (migration 120). Null before the migration or with too few videos.
+ */
+async function bestFormat30(now: Date): Promise<BestFormat | null> {
+  const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("social_videos")
+    .select("format, views, hook_rate, avg_watch_seconds")
+    .gte("posted_at", since)
+    .limit(1000);
+  if (error || !data) return null;
+  const best = bestFormat(
+    (data as { format: VideoFormat; views: number | null; hook_rate: number | string | null; avg_watch_seconds: number | string | null }[]).map((r) => ({
+      format: r.format,
+      views: r.views === null ? null : Number(r.views),
+      hookRate: r.hook_rate === null ? null : Number(r.hook_rate),
+      avgWatchSeconds: r.avg_watch_seconds === null ? null : Number(r.avg_watch_seconds),
+    })),
+  );
+  return best ? { label: FORMAT_LABELS[best.format], avgViews: best.avgViews, count: best.count } : null;
+}
 
 export async function followersSummary(now = new Date()): Promise<FollowersSummary | null> {
   const since = new Date(now.getTime() - 40 * 86_400_000).toISOString().slice(0, 10);
@@ -40,7 +66,9 @@ export async function followersSummary(now = new Date()): Promise<FollowersSumma
     };
   });
   const known = networks.filter((n) => n.value !== null);
+  const best = await bestFormat30(now).catch(() => null);
   return {
+    bestFormat: best,
     networks,
     total: known.reduce((a, n) => a + (n.value ?? 0), 0),
     gain30: known.reduce((a, n) => a + (n.gain30 ?? 0), 0),
