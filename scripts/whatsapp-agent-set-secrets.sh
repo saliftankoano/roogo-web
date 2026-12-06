@@ -9,10 +9,18 @@ set -euo pipefail
 
 REF="${1:-txbxvpyftgpebgnuazaf}"
 
-ask() { # ask <label> <var> [hidden]
-  local v
-  if [ "${3:-}" = hidden ]; then read -r -s -p "$1: " v; echo; else read -r -p "$1: " v; fi
-  [ -n "$v" ] || { echo "Empty value, stopping."; exit 1; }
+ask() { # ask <label> <var> [hidden]. Asks again on an empty answer.
+  local v=""
+  while [ -z "$v" ]; do
+    if [ "${3:-}" = hidden ]; then
+      read -r -s -p "$1 (paste with Cmd+V, nothing shows, then Enter): " v; echo
+    else
+      read -r -p "$1: " v
+    fi
+    v="$(printf '%s' "$v" | tr -d '[:space:]')"
+    [ -n "$v" ] || echo "  Nothing received. Paste the value again, then press Enter."
+  done
+  [ "${3:-}" = hidden ] && echo "  Received ${#v} characters."
   printf -v "$2" '%s' "$v"
 }
 
