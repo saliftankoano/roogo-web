@@ -1172,7 +1172,7 @@ Field staff send WhatsApp voice notes and texts to a **dedicated test number** (
 
 ### Deploy (Salif; needs the Roogo Supabase login)
 
-1. Run migration 121 in the SQL editor (copy in `bf226/Migrations à lancer/`).
+1. Run migration 121 in the SQL editor (done by Salif on 2026-12-06).
 2. Add the test number's sender(s): `insert into public.whatsapp_team_members (phone, display_name) values (public.whatsapp_normalize_phone('+226 XX XX XX XX'), 'Prénom');`
 3. Set the secrets above.
 4. Deploy: `supabase functions deploy whatsapp-webhook --no-verify-jwt --project-ref <ref>` and `supabase functions deploy whatsapp-media-worker --no-verify-jwt --project-ref <ref>`.

@@ -7,7 +7,7 @@ import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import postgres from "npm:postgres@3.4.5";
 
 const URL_ = Deno.env.get("WHATSAPP_TEST_DATABASE_URL");
-const MIGRATION = new URL("../../../migrations/121_whatsapp_agent.sql", import.meta.url);
+const MIGRATION = new URL("../../../migrations/121_whatsapp_agent_executed.sql", import.meta.url);
 const ignore = !URL_;
 if (URL_ && !/@(127\.0\.0\.1|localhost):/.test(URL_)) {
   throw new Error("Integration tests only run against a local disposable database");
