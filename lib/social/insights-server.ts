@@ -41,7 +41,7 @@ const fetchImpl: FetchLike = (url, init) => fetch(url, init);
 const tiktokFetch: TikTokFetchLike = (url, init) => fetch(url, init);
 
 /** The TikTok token, refreshed when close to expiry. A missing social_tokens table reads as « not connected ». */
-async function tiktokAccess(): Promise<TikTokAccessLike> {
+export async function tiktokAccess(): Promise<TikTokAccessLike> {
   try {
     return await getFreshTikTokAccess();
   } catch (error) {
@@ -52,7 +52,7 @@ async function tiktokAccess(): Promise<TikTokAccessLike> {
 }
 
 /** The YouTube token, refreshed when close to expiry (about 1 hour). A missing social_tokens table reads as « not connected ». */
-async function youtubeAccess(): Promise<YouTubeAccessLike> {
+export async function youtubeAccess(): Promise<YouTubeAccessLike> {
   try {
     return await getFreshYouTubeAccess();
   } catch (error) {
@@ -62,8 +62,13 @@ async function youtubeAccess(): Promise<YouTubeAccessLike> {
   }
 }
 
-/** Reads Meta, TikTok and YouTube now, uncached. Never throws. */
-export async function loadSocialSnapshot(): Promise<SocialSnapshot> {
+/**
+ * Meta ids and tokens from the env, with the system user token swapped for
+ * the Page token (Page insights need it). Shared with the nightly video read
+ * (lib/social/videos-server.ts). Never throws; the warning says why
+ * statistics may be missing.
+ */
+export async function loadSocialConfig(): Promise<{ cfg: SocialConfig; missing: string[]; pageTokenWarning: string | null }> {
   const env = metaConfigFromEnv(process.env);
   const graphVersion = env.config?.graphVersion ?? SOCIAL_GRAPH_VERSION;
   const systemToken = env.config?.pageToken ?? "";
@@ -90,11 +95,16 @@ export async function loadSocialSnapshot(): Promise<SocialSnapshot> {
       pageTokenWarning = frenchSocialError(error, "facebook", "statistiques");
     }
   }
+  return { cfg, missing: env.missing, pageTokenWarning };
+}
 
+/** Reads Meta, TikTok and YouTube now, uncached. Never throws. */
+export async function loadSocialSnapshot(): Promise<SocialSnapshot> {
+  const { cfg, missing, pageTokenWarning } = await loadSocialConfig();
   const snapshot = await readSocialSnapshot(
     { fetch: fetchImpl },
     cfg,
-    env.missing,
+    missing,
     log,
     { access: tiktokAccess, fetch: tiktokFetch },
     { access: youtubeAccess, fetch: fetchImpl },

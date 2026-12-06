@@ -416,7 +416,7 @@ export const AREAS: Area[] = [
       {
         id: "social-connect",
         action: "Connecter ou déconnecter le compte TikTok et la chaîne YouTube (abonnés lus chaque nuit)",
-        detail: "Une seule fois, avec le compte @roogo.226 sur TikTok et le compte Google de la chaîne YouTube Roogo. Les jetons restent chiffrés sur le serveur ; personne ne les voit.",
+        detail: "Une seule fois, avec le compte @roogo.226 sur TikTok et le compte Google de la chaîne YouTube Roogo (lecture, mise en ligne et statistiques de durée vue). Les jetons restent chiffrés sur le serveur ; personne ne les voit.",
         access: FOUNDER_ONLY,
         enforcedBy: ["serveur"],
         files: [
@@ -627,6 +627,36 @@ export const AREAS: Area[] = [
         files: ["app/api/admin/social/insights/route.ts", "app/admin/studio/layout.tsx", "lib/social/insights-server.ts"],
         titleMatters: false,
         capability: "studio.use",
+      },
+      {
+        id: "social-videos",
+        action: "Voir ce qui marche sur nos réseaux (Studio, Ce qui marche) : formats, top 10 vidéos, accroche et durée vue",
+        detail:
+          "Chaque vidéo TikTok, Facebook, Instagram et YouTube, relue chaque nuit. L’accroche, la durée vue et la courbe n’apparaissent que là où le réseau les donne ; sinon « non fourni », jamais un zéro.",
+        access: ALL,
+        enforcedBy: ["page"],
+        files: ["app/admin/studio/layout.tsx", "app/admin/studio/ce-qui-marche/page.tsx", "lib/social/videos-server.ts"],
+        titleMatters: false,
+        capability: "studio.use",
+      },
+      {
+        id: "social-videos-tag",
+        action: "Changer le format d’une vidéo ou la phrase qui dit de quoi elle parle",
+        detail: "Le format et la phrase choisis par l’équipe ne sont jamais remplacés par la lecture de la nuit.",
+        access: ALL,
+        enforcedBy: ["serveur"],
+        files: ["app/api/admin/social/videos/route.ts", "lib/social/videos-server.ts"],
+        titleMatters: false,
+        capability: "studio.use",
+      },
+      {
+        id: "social-videos-refresh",
+        action: "Relire tous les réseaux maintenant (Ce qui marche), sans attendre la nuit",
+        detail: "Une fois toutes les 10 minutes au plus, pour ménager les quotas de Meta et de YouTube.",
+        access: FOUNDER_ONLY,
+        enforcedBy: ["serveur"],
+        files: ["app/api/admin/social/videos/refresh/route.ts"],
+        titleMatters: true,
       },
       {
         id: "social-inbox-read",
