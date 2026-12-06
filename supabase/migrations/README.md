@@ -1,5 +1,9 @@
 # Database migration execution ledger
 
+## WhatsApp agent, phase 1 — 2026-12-06
+
+- [ ] [121_whatsapp_agent.sql](./121_whatsapp_agent.sql): **not run.** No dependency on other Roogo tables. Service-role tables `whatsapp_team_members`, `whatsapp_messages`, `whatsapp_media_jobs`, `whatsapp_rejected_events`, `whatsapp_status_events`; RPCs `whatsapp_ingest_message`, `whatsapp_record_status`, `whatsapp_claim_media_jobs`, `whatsapp_complete_media_job`, `whatsapp_retry_media_job`, `whatsapp_purge`, `whatsapp_normalize_phone` (execute revoked from PUBLIC, anon, authenticated); private bucket `whatsapp-media` (audio only, 16 MB). RLS on, no policies. Writes no data except the bucket row. Safe to run twice (tested on a disposable Supabase Postgres 17 container). Does NOT schedule anything: the pg_cron worker is `supabase/whatsapp/cron_enable.sql`, a separate approved step. Until it runs, the Edge Functions answer 500 to Meta (which retries). Check 121 is still free before merging (119 and 120 are taken by open branches). Branch `feat/whatsapp-agent-webhook`.
+
 ## TikTok posting choices — 2026-10-31
 
 - [x] [109_studio_tiktok_settings_executed.sql](./109_studio_tiktok_settings_executed.sql): **run by Salif on 2026-10-31** (column checked the same day: present, no rows set). Adds the nullable `studio_publications.tiktok_settings` (JSONB): the privacy, interactions and commercial disclosure the founder picks on the TikTok panel at approval, with who and when. Nothing is written by the migration. Safe to run twice and before the code ships (the current code never reads it). Until it runs, the new code still works, but approving a TikTok post in direct mode answers « migration 109 à lancer » (draft mode is not affected). Numbered 109 because 107 and 108 are taken. Branch `feat/tiktok-posting-screen`.

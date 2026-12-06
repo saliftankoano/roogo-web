@@ -1,0 +1,6 @@
+{
+  "tasks": {
+    "test": "deno test --allow-env --allow-net=127.0.0.1,localhost --allow-read tests/whatsapp/"
+  },
+  "lint": { "rules": { "exclude": ["no-explicit-any", "no-import-prefix"] } }
+}

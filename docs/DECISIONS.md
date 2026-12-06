@@ -5,6 +5,20 @@ out. Newest first. For what shipped and when, see
 [`CHANGELOG.md`](./CHANGELOG.md); for how things work, see
 [`SYSTEM.md`](./SYSTEM.md).
 
+### WhatsApp agent phase 1: Supabase Edge Functions, a dedicated number, a durable job table — 2026-12-06
+
+**Decision:** Field staff voice notes arrive on a dedicated WhatsApp Cloud API test number (app « WhatsApp Agent »), not on Roogo's customer numbers, and not in a WhatsApp group. Phase 1 is two Supabase Edge Functions (`whatsapp-webhook`, `whatsapp-media-worker`) plus migration 121. Ingestion is one RPC transaction keyed on the WhatsApp message id. Audio downloads are rows in `whatsapp_media_jobs`, claimed with `FOR UPDATE SKIP LOCKED` and a lease, started at once with `EdgeRuntime.waitUntil` and recovered by a five-minute pg_cron call that is activated separately. Salif specified the architecture and approved it on 2026-12-06.
+
+**Why:** Meta's Groups API needs an Official Business Account and caps groups at 8, so a bot in a group was not possible. Edge Functions keep the webhook next to the database and outside the Next.js deploy. A job table survives instance restarts, Meta's 5-minute media URLs and our own outages; `waitUntil` alone would lose work. Refused senders keep only last 4 digits and a reason, so strangers' content is never retained.
+
+**Ruled out / alternatives:**
+- A Next.js route on Vercel: Salif asked for Supabase; it would also share the main app's deploys and limits.
+- Processing audio inside the webhook before answering Meta: slow answers trigger redeliveries.
+- A Vercel cron for recovery: it would split the worker across two runtimes.
+- Storing Meta's media URL: it expires after 5 minutes and carries a signature.
+
+**Status:** Built on `feat/whatsapp-agent-webhook`, not deployed. Reopens if Roogo gets an Official Business Account (groups) or moves the number to production. How it works: [system](./SYSTEM.md#how-does-the-whatsapp-agent-receive-voice-notes-phase-1-2026-12-06).
+
 ### Web speed: fix the region and Redis first, then the page weight — 2026-11-28
 
 **Decision:** "Every click is slow" was treated as several separate causes, fixed in this order: replace the dead Redis (done 2026-11-28); run the server functions in Frankfurt (`fra1`) next to Supabase, in its own PR ([#139](https://github.com/saliftankoano/roogo-web/pull/139)) so its effect could be measured alone; then the code fixes together ([#138](https://github.com/saliftankoano/roogo-web/pull/138)). Salif first asked for everything in one PR, then chose to ship Frankfurt separately (2026-11-28). The plan was reviewed by a three-round LLM Council ([artifact](https://claude.ai/artifact/UvFwziyySwEKMayPnboDhk)).

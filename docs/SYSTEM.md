@@ -1128,3 +1128,81 @@ Limits to keep in mind: Instagram allows 100 API posts per 24 h (Meta's page als
 **TikTok by hand (2026-11-25).** TikTok refuses Studio posts on @roogo.226 until it audits the app, so « Mes vidéos » hands the video to the team (rules in `lib/studio/tiktok-handoff.ts`, tested). On an approved post (`valide`, `publie`, `echec`), `tiktokHandoff` gives « À publier à la main » when TikTok was not ticked, or when it was ticked and the Studio's try failed; while the Studio is still sending, nothing is handed over. « Envoyer sur WhatsApp » is a plain `https://wa.me/?text=…` link that also copies the message to the clipboard, because the WhatsApp desktop app kept only the Drive link (seen 2026-11-25); « Copier le message » copies it alone. On a computer WhatsApp's own preview page draws emoji as « ? » but passes the message on intact: WhatsApp opens with the message ready (title, Drive link, TikTok's text or else another network's, hashtags) and the person chooses the team group; the Studio sends nothing itself. The Drive link opens only for accounts on the shared drive (the @roogobf.com team accounts, checked 2026-11-25); it is not public. « C'est publié » is `PATCH /api/admin/studio/publications/[id]` with `action: "tiktok_manual"`, the one change a post already online accepts: it requires `link`, the video's TikTok link (`parseTikTokLink`: a video on tiktok.com or a short vm./vt. link, never a profile), and sets `results.tiktok` to published with the note « Publiée à la main » and that link as `permalink` (« Voir »); it touches no other network. The link's format is checked, not that the video exists. If TikTok was the only failed network the post becomes « Publiée partout » and the Drive copy moves to « Publié ». Refused while a run holds the post. The result it replaced is kept in `results.tiktok.manual_before`, so « Annuler » (`action: "tiktok_manual_undo"`, founder only) puts TikTok's line back as it was; when TikTok was ticked the post returns to « Échec sur un réseau ». The Drive copy is not moved back. Why: [decision](./DECISIONS.md#tiktok-goes-out-by-hand-through-the-team-whatsapp-group--2026-11-25).
 
 Why this design: [decision](./DECISIONS.md#publier-une-vidéo-one-upload-to-drive-every-network-after-salifs-ok--2026-10-23).
+
+## How does the WhatsApp agent receive voice notes? (phase 1, 2026-12-06)
+
+Field staff send WhatsApp voice notes and texts to a **dedicated test number** (app « WhatsApp Agent », Meta Cloud API). Phase 1 only receives, authenticates, records and stores them. Transcription, AI extraction, CRM and reports come later. Branch `feat/whatsapp-agent-webhook`; not deployed.
+
+**Shape.** Two Supabase Edge Functions, the first in this repository (`supabase/functions/`, Deno, excluded from the Next.js type-check and ESLint), and migration 121.
+
+- `whatsapp-webhook`: Meta's callback URL. JWT verification is off (`supabase/config.toml`) because Meta cannot send a Supabase JWT. Every POST is authenticated with `X-Hub-Signature-256` (HMAC-SHA256 of the raw body, key = app secret, constant-time compare). The GET handshake checks `hub.mode=subscribe` and `hub.verify_token`, then echoes `hub.challenge`.
+- `whatsapp-media-worker`: downloads pending audio into the private bucket `whatsapp-media`. Authenticated by its own secret (header `x-worker-secret`). Triggered three ways: by the webhook right after a new audio (`EdgeRuntime.waitUntil`), by pg_cron every five minutes once activated (`supabase/whatsapp/cron_enable.sql`, a separate approved step), or by hand.
+- Logic lives in `supabase/functions/_shared/whatsapp/` (pure handlers with an injected store, fetch and logger), so tests need neither Supabase nor Meta.
+
+**Flow of one voice note.**
+1. Meta POSTs the event. The webhook checks the signature, then checks `entry[].id` against `WHATSAPP_WABA_ID` and `metadata.phone_number_id` against `WHATSAPP_PHONE_NUMBER_ID`. Anything else is logged and dropped. The function refuses to start if the configured number is listed in `WHATSAPP_EXCLUDED_PHONE_NUMBER_IDS` (Roogo's existing customer and advertising numbers), so it can never ingest customer conversations.
+2. `whatsapp_ingest_message` (one transaction) reads the sender's team member row. For an active member, it inserts the message and, for audio, its media job. A repeated `wamid` inserts nothing (unique key), so Meta's retries never duplicate a message or leave an orphan job. For anyone else it writes only `whatsapp_rejected_events` (wamid, reason, last 4 digits, type): no content, no payload, no audio.
+3. The webhook answers 200 only after every event is written. On a database error it answers 500 and Meta redelivers (Meta documents retries with decreasing frequency for up to 7 days).
+4. The worker claims due jobs with `FOR UPDATE SKIP LOCKED`, a new `claim_id` and a lease (default 120 s). A job whose lease expired is claimable again (abandoned worker), or failed if it has no attempts left. Authorization is re-read at claim time: a member deactivated since sending gets `skipped`, no download.
+5. Each attempt asks Meta for a **fresh** media URL (`GET /<version>/<media-id>?phone_number_id=`; Meta documents that the URL expires after 5 minutes), refuses URLs that are not https on a Meta host (the token is never sent elsewhere), checks the type (OGG/Opus, AAC, AMR, MP3, M4A), the size (16 MB, Meta's audio limit, also the bucket limit), downloads with a timeout and a streaming size cap, and checks the SHA-256 (hex from the media API, or base64 from the webhook).
+6. Upload to `audio/<message_id>.<ext>`: the path is deterministic, so a repeat or a late worker writes the same object. `whatsapp_complete_media_job` only accepts the current `claim_id`; an expired worker gets `stale` and changes nothing.
+
+**Errors.** Retryable, with backoff 30 s doubling to 1 h: network, timeout, 5xx, rate limit (min 5 min), expired download URL, interrupted download, checksum mismatch, storage error, wrong or expired token (min 15 min, so fixing the secret recovers). Permanent: media not found, other 4xx, unsupported type, too large, untrusted URL. Default `max_attempts` is 6. `WHATSAPP_MEDIA_RETENTION_HOURS` (optional) fails a job past that age without calling Meta. Meta's media documentation says webhook media IDs stay downloadable for 7 days, so 168 is the documented value to set; nothing is hardcoded.
+
+**Data.** Migration 121: `whatsapp_team_members`, `whatsapp_messages`, `whatsapp_media_jobs`, `whatsapp_rejected_events`, `whatsapp_status_events` (delivery statuses of messages we send, kept apart), private bucket `whatsapp-media`. RLS on, no policies, anon and authenticated revoked on tables and RPCs; service role only. Phone numbers are stored as digits in international form without « + » (`whatsapp_normalize_phone`, mirrored in `util.ts`). Logs are JSON lines with ids, counts, error codes and masked numbers (`***1234`); never text, tokens, signatures or media URLs. Stored error text has URLs stripped.
+
+### Configuration (Supabase secrets)
+
+| Secret | Used by | Value |
+| --- | --- | --- |
+| `WHATSAPP_VERIFY_TOKEN` | webhook | Random string (at least 16 chars) you also type in Meta's webhook form |
+| `WHATSAPP_APP_SECRET` | webhook | App « WhatsApp Agent » > App settings > Basic > App secret |
+| `WHATSAPP_WABA_ID` | webhook | WhatsApp > API Setup: WhatsApp Business Account ID of the test number |
+| `WHATSAPP_PHONE_NUMBER_ID` | both | WhatsApp > API Setup: Phone number ID of the test number |
+| `WHATSAPP_EXCLUDED_PHONE_NUMBER_IDS` | webhook | Comma list of the phone number IDs of Roogo's existing numbers |
+| `WHATSAPP_ACCESS_TOKEN` | both | Temporary token for the first test, then a System User token (below) |
+| `WHATSAPP_GRAPH_API_VERSION` | both | Required, no default. Graph changelog lists v27.0 as latest (introduced 2026-11-04); use the version shown in the app dashboard |
+| `WHATSAPP_WORKER_SECRET` | both | `openssl rand -hex 32`; also stored in Vault for cron |
+| `WHATSAPP_MEDIA_RETENTION_HOURS` | webhook | Optional; 168 per Meta's media documentation |
+| `WHATSAPP_WORKER_BATCH_SIZE`, `WHATSAPP_WORKER_LEASE_SECONDS`, `WHATSAPP_HTTP_TIMEOUT_MS`, `WHATSAPP_MAX_MEDIA_BYTES` | worker | Optional: 3 (max 5), 120 s, 15000 ms, 16 MB |
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected by Supabase. Set secrets with `supabase secrets set --project-ref <ref> NAME=value` (or Dashboard > Edge Functions > Secrets). Never commit them.
+
+**Tokens.** A temporary access token from WhatsApp > API Setup lasts about a day: fine for the first end-to-end test only. For anything longer: Business Settings > Users > System users > add a system user (Admin), assign the app « WhatsApp Agent » and the WhatsApp account with full control, Generate token with `whatsapp_business_messaging` and `whatsapp_business_management`, no expiry; set it as `WHATSAPP_ACCESS_TOKEN`.
+
+### Deploy (Salif; needs the Roogo Supabase login)
+
+1. Run migration 121 in the SQL editor (copy in `bf226/Migrations à lancer/`).
+2. Add the test number's sender(s): `insert into public.whatsapp_team_members (phone, display_name) values (public.whatsapp_normalize_phone('+226 XX XX XX XX'), 'Prénom');`
+3. Set the secrets above.
+4. Deploy: `supabase functions deploy whatsapp-webhook --no-verify-jwt --project-ref <ref>` and `supabase functions deploy whatsapp-media-worker --no-verify-jwt --project-ref <ref>`.
+5. Callback URL: `https://<project-ref>.supabase.co/functions/v1/whatsapp-webhook`.
+
+### Meta setup (test number only)
+
+1. App « WhatsApp Agent » > WhatsApp > Configuration > Webhook > Edit: callback URL above, verify token = `WHATSAPP_VERIFY_TOKEN`, Verify and save. Meta calls the GET handshake; the log shows `verification_ok`.
+2. Webhook fields > `messages` > Subscribe.
+3. Subscribe the app to the WABA (Meta's webhook docs require each WhatsApp Business Account to be subscribed): `curl -X POST "https://graph.facebook.com/<version>/<WABA_ID>/subscribed_apps" -H "Authorization: Bearer <token>"` returns `{"success":true}`; check with GET on the same path.
+4. Only the dedicated test number is configured. Do not point Roogo's existing numbers at this app.
+
+### End-to-end check
+
+1. Webhook verified in Meta (step above). 2. From a phone listed in `whatsapp_team_members`, send a text to the test number: one row in `whatsapp_messages`. 3. Send a voice note: one message row (`message_type = 'audio'`) and one job that reaches `stored` within a minute; the object `audio/<message_id>.ogg` is in `whatsapp-media`. 4. In Meta's dashboard, resend the same test webhook: no second row. 5. Send from an unlisted phone: one `whatsapp_rejected_events` row, no message, no audio. 6. Set a wrong `WHATSAPP_ACCESS_TOKEN`, send a voice note: the job goes back to `pending` with `graph_auth`; restore the token and wait or call the worker: it reaches `stored`. 7. Read Edge Function logs: no phone numbers or text.
+
+Useful queries: `select state, count(*) from whatsapp_media_jobs group by 1;` and `select id, attempts, last_error_code, last_error, next_attempt_at from whatsapp_media_jobs where state <> 'stored' order by updated_at desc;`
+
+### Operating it
+
+- **Run the worker by hand:** `curl -X POST https://<ref>.supabase.co/functions/v1/whatsapp-media-worker -H "x-worker-secret: <WHATSAPP_WORKER_SECRET>"` (returns counts).
+- **Retry a failed or skipped job:** `select public.whatsapp_retry_media_job('<job id>');` (resets attempts; pass `false` as second argument to keep them).
+- **Scheduled worker:** after approval, create the Vault secrets `whatsapp_worker_url` and `whatsapp_worker_secret`, then run `supabase/whatsapp/cron_enable.sql`. Disable with `supabase/whatsapp/cron_disable.sql`.
+- **Remove a team member:** `update whatsapp_team_members set active = false where phone = '...';` (new messages are refused, pending audio is skipped).
+- **Retention and deletion** (proposal until Salif sets the numbers: messages and audio 90 days, rejected events 30 days, statuses 30 days): `select storage_path from public.whatsapp_purge(now() - interval '90 days', now() - interval '30 days', now() - interval '30 days');` then delete the returned paths from the bucket (Dashboard > Storage, or `supabase.storage.from('whatsapp-media').remove(paths)` with the service role). To erase one person: deactivate them, then `delete from whatsapp_messages where sender_phone = '...'` (jobs cascade) after listing their `storage_path`s to remove.
+
+### Rollback
+
+Disable the cron (`cron_disable.sql`), unsubscribe the `messages` field (or clear the callback URL) in Meta, then `supabase functions delete whatsapp-webhook` and `whatsapp-media-worker`. The tables and bucket can stay (nothing else reads them). Full removal: empty the bucket, then `drop table whatsapp_media_jobs, whatsapp_messages, whatsapp_rejected_events, whatsapp_status_events, whatsapp_team_members;`, drop the `whatsapp_*` functions and delete the bucket row.
+
+### Tests
+
+`scripts/test-whatsapp-agent.sh`: 40 Deno unit tests (handshake, signatures, text, audio, duplicates, unauthorized and inactive senders, wrong WABA and phone number id, statuses, database failure, size limit, log redaction, media errors and retries, stale claims, worker auth), then database integration tests on a disposable Supabase Postgres container (migration run twice, atomic rollback, concurrent duplicate ingestion, concurrent claims with SKIP LOCKED, abandoned-job recovery, stale-claim protection, retries and manual retry, authorization recheck, purge, and anon/authenticated denied on every table, RPC and bucket object), then the cron files enable, rerun and disable.
