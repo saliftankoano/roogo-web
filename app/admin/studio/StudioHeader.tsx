@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
-import { CalendarBlankIcon, ChartBarIcon, ChatsCircleIcon, FolderSimpleIcon, UploadSimpleIcon, type Icon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, ChartBarIcon, ChatsCircleIcon, FolderSimpleIcon, TrendUpIcon, UploadSimpleIcon, type Icon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { useStudioApprovals } from "@/components/admin/useStudioApprovals";
 import { useSocialInboxCount, type SocialInboxCount } from "@/components/admin/useSocialInboxCount";
@@ -12,12 +12,13 @@ import { useStaffAccess } from "@/components/admin/StaffAccessProvider";
 
 export const CALENDAR_HREF = "/admin/studio/calendrier";
 export const STATS_HREF = "/admin/studio/statistiques";
+export const WORKS_HREF = "/admin/studio/ce-qui-marche";
 export const INBOX_HREF = "/admin/studio/reseaux";
 export const PUBLISH_HREF = "/admin/studio/publier";
 
 /**
- * The Studio page header, shared by Projets, Publier, Calendrier, Statistiques and
- * Réseaux (design canvas, approved 2026-10-21). It must not read as a second
+ * The Studio page header, shared by Projets, Publier, Calendrier, Statistiques,
+ * Ce qui marche and Réseaux (design canvas, approved 2026-10-21). It must not read as a second
  * navigation bar under the staff navbar: no pill, no background, just the
  * « Studio » title and four plain text tabs on a thin line.
  *
@@ -25,7 +26,7 @@ export const PUBLISH_HREF = "/admin/studio/publier";
  *   tab is terracotta, extra bold, with a 2 px underline over the line.
  * - The h1 « Studio » is the page's only h1; page titles are h2. On a phone
  *   it is visually hidden (sr-only), not removed.
- * - Phone: no visible title, text labels only (13 px), all five visible at 390 px; the
+ * - Phone: no visible title, text labels only (13 px), the row scrolls at 390 px since « Ce qui marche » (six tabs); the
  *   tab row scrolls sideways if it ever overflows, it never wraps.
  * - `actions` (Actualiser, week navigation...) sits on the same row on the
  *   right, aligned to the bottom; on a phone it goes above the tabs.
@@ -54,9 +55,10 @@ export function StudioHeader({
   const toAnswer = inboxCount ?? fetchedInbox;
   const onCalendar = pathname.startsWith(CALENDAR_HREF);
   const onStats = pathname.startsWith(STATS_HREF);
+  const onWorks = pathname.startsWith(WORKS_HREF);
   const onInbox = pathname.startsWith(INBOX_HREF);
   const onPublish = pathname.startsWith(PUBLISH_HREF);
-  const onProjects = !onCalendar && !onStats && !onInbox && !onPublish;
+  const onProjects = !onCalendar && !onStats && !onWorks && !onInbox && !onPublish;
 
   const tab = (href: string, label: string, TabIcon: Icon, active: boolean, badge?: React.ReactNode) => (
     <Link
@@ -100,6 +102,7 @@ export function StudioHeader({
             ) : null,
           )}
           {tab(STATS_HREF, "Statistiques", ChartBarIcon, onStats)}
+          {tab(WORKS_HREF, "Ce qui marche", TrendUpIcon, onWorks)}
           {canInbox &&
             tab(
               INBOX_HREF,

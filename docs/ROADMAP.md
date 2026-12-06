@@ -17,6 +17,16 @@ work continues in the **Feature Checklist** and detailed sections that follow.
 
 ## Now
 
+- [ ] **Money-first Accueil and Ventes 3D** — built 2026-12-06 on branch `feat/accueil-argent` (see [changelog](./CHANGELOG.md#2026-12-06)); not merged, not deployed.
+  - [ ] Salif runs migration 119.
+  - [ ] Salif sets the December 3D goal on Accueil.
+  - [ ] First real receipt sent to Espace Comi from the app.
+  - [ ] PRD 5 « Ce qui marche sur nos réseaux »: built 2026-12-06 on `feat/reseaux-ce-qui-marche` (stacked on this branch).
+    - [ ] Salif runs migration 120, then « Relire maintenant » on Studio > Ce qui marche.
+    - [ ] Salif enables the YouTube Analytics API in the Google Cloud project and reconnects YouTube once.
+    - [ ] Request TikTok Business access for watch time and curves (PRD question 2).
+    - [ ] The content team confirms the guessed formats each week (PRD question 3).
+
 - [ ] **Visites 3D call tracking** — callers log each business call with five points, follow the three contacts, and see their daily goal. Built 2026-11-22 on branch `feat/visites-3d-call-tracking` ([system](./SYSTEM.md#how-does-visites-3d-call-tracking-work--nouvel-appel-3d--2026-11-22)); not merged, not deployed.
   - [x] Migration 111 run by Salif on 2026-11-22.
   - [ ] Salif sets Moubarak's goal (20) on L’équipe.

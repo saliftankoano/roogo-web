@@ -136,8 +136,11 @@ export function PrincipleBand() {
 }
 
 /** « Nos objectifs » on Accueil: period filters, goal cards (grid on desktop, snap row on the phone). */
-export function GoalsStrip({ ui }: { ui: GoalsUi }) {
-  const { data } = ui;
+export function GoalsStrip({ ui, hideMetrics }: { ui: GoalsUi; hideMetrics?: readonly string[] }) {
+  const data = useMemo(
+    () => (hideMetrics?.length ? { ...ui.data, goals: ui.data.goals.filter((goal) => !hideMetrics.includes(goal.metric)) } : ui.data),
+    [ui.data, hideMetrics],
+  );
   const [tab, setTab] = useState<Tab>("tous");
   const rootRef = useRef<HTMLElement>(null);
   const counts = useMemo(() => {
