@@ -19,6 +19,14 @@ out. Newest first. For what shipped and when, see
 
 **Status:** Live on the test number since 2026-12-06 (functions deployed, migration 121 run, Meta webhook subscribed); permanent System User token since 2026-12-07; 5-minute retry cron on since 2026-12-07. Reopens if Roogo gets an Official Business Account (groups) or moves the number to production. How it works: [system](./SYSTEM.md#how-does-the-whatsapp-agent-receive-voice-notes-phase-1-2026-12-06).
 
+### Ce qui marche: « part regardée » replaces the 3-second hook — 2026-12-07
+
+**Decision:** The page shows **part regardée**, the average watch time divided by the video's length (at most 100 %), in place of the « accroche à 3 s ». Formats show their average share watched, the top 10 sorts « Par part regardée », and the curve marks where the average viewer leaves (dashed) and the biggest drop anywhere on the curve (black dot). `hook_rate` is still stored but not shown. Salif approved on 2026-12-07 (« Yes, replace it »).
+
+**Why:** The first real read (2026-12-07) gave a median hook of 96 % on Facebook and 88 to 100 % on every YouTube Short. Facebook counts a view only after 3 seconds and draws its retention curve from those viewers, so its curve is flat until 3 s and falls at 4 s; YouTube counts every loop of a Short, so the curve passes 100 % and was capped. The hook said « great » everywhere, which was false (our top Facebook video: « 99 % » at 3 s, 5.9 s watched of 40 s). Average watch time ÷ length is measured, comparable across Facebook, Instagram and YouTube, and Instagram gains a number it never had.
+
+**Ruled out:** keeping the hook with a warning; a Facebook-only hook from 3-second views ÷ starts (possible later as a second number, if the Graph API gives starts).
+
 ### Ce qui marche: format is ours, hook read on the curve, a missing number is never 0 — 2026-12-06
 
 **Decision:** A video's **format** is the kind of video we made (Sketch humour, Visite POV, Appel propriétaires, Éducatif, VSL, Visite 3D, Carrousel, Autre), not the network's media type. It comes from the Studio step when the Studio posted it, else it is guessed from clear caption words (anything unclear stays « Autre »), and a format or subject the team sets is never overwritten by the nightly read. The **hook** is the share still watching at 3 seconds, read on the audience curve, so it exists only where a network gives a curve (Facebook videos, YouTube with Analytics). A format is ranked only from 3 videos. Numbers a network never gives stay NULL and read « non fourni par <réseau> »; a number a network did not give on one night keeps the previous night's value.
