@@ -6,6 +6,10 @@ What shipped, when. One line each, newest first. The _why_ lives in
 
 Unreleased work, including the ROO-20 draft PRs, is tracked in [ROADMAP.md](./ROADMAP.md). Do not infer a release from local validation or preview deployment.
 
+## 2026-12-07
+
+- **Ce qui marche: Studio links and YouTube note** (web, branch `fix/ce-qui-marche-liens-studio`): the first nightly read (01:15 UTC) linked Studio posts on YouTube and Instagram only. Facebook rows carry the post id while the Studio keeps the reel's video id, and TikTok posts made by hand keep only their link, so a Studio post is now also matched by the id inside its link (`permalinkId`). When Google says the YouTube Analytics API is off, the note now names the Google Cloud project number from Google's message. Found: Studio posts have no `cadence_step` today, so their format still comes from the caption.
+
 ## 2026-12-06
 
 - **Studio > Ce qui marche** (web, branch `feat/reseaux-ce-qui-marche`, stacked on `feat/accueil-argent`, not live yet, **migration 120 not run**): PRD 5 « Ce qui marche sur nos réseaux ». A nightly cron (`/api/cron/social-videos`, 01:15 UTC) reads every video posted on TikTok, Facebook, Instagram and YouTube (not only the last 12) and keeps one snapshot per video per day. New Studio tab with network tabs and follower counts, a period (30 days, 90 days, since the start), « Le format qui marche le mieux », « Les formats qui marchent » (average views and hook per format, ranked from 3 videos), a top 10 by views or by hook, and a detail panel with views, hook (share still watching at 3 s), average watch time, the audience curve with the end of the hook and the biggest drop, likes, comments, shares. Anyone with Studio access can change a video's format or its one-line subject; the Fondateur can « Relire maintenant ». The Accueil social card now opens this page and names the best format of the last 30 days. YouTube asks for `yt-analytics.readonly`: the channel must be reconnected once to get watch time and curves. TikTok gives no watch time or curve without TikTok Business access, shown as « non fourni par TikTok ».

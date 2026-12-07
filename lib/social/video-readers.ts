@@ -495,7 +495,7 @@ export async function readYouTubeVideos(fetchImpl: FetchLike, access: YouTubeAcc
     log("[social-videos] youtube analytics failed", { message: error instanceof Error ? error.message.slice(0, 200) : String(error) });
     analyticsNote =
       error instanceof YouTubeApiError && (error.reason === "accessNotConfigured" || error.reason === "SERVICE_DISABLED")
-        ? "L'API YouTube Analytics n'est pas activée dans le projet Google Cloud."
+        ? disabledApiNote(error.message)
         : "YouTube n'a pas donné la durée vue cette nuit. Les vues restent à jour.";
   }
   return {
@@ -506,4 +506,12 @@ export async function readYouTubeVideos(fetchImpl: FetchLike, access: YouTubeAcc
     hasCurve: videos.some((v) => v.retention !== null),
     note: analyticsNote,
   };
+}
+
+/** Google names the project whose API is off (« ... in project 123456 ... »): show that number. */
+export function disabledApiNote(message: string): string {
+  const project = /project (\d+)/.exec(message)?.[1];
+  return project
+    ? `L'API YouTube Analytics n'est pas activée dans le projet Google Cloud n° ${project}, celui de la connexion YouTube.`
+    : "L'API YouTube Analytics n'est pas activée dans le projet Google Cloud de la connexion YouTube.";
 }
