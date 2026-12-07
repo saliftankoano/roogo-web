@@ -8,7 +8,6 @@ import type { NetworkCount } from "@/lib/argent/followers-server";
 import type { NetworkReadState, SocialVideosData } from "@/lib/social/videos-server";
 import {
   FORMAT_LABELS,
-  HOOK_SECONDS,
   NETWORK_LABELS,
   PERIOD_LABELS,
   VIDEO_FORMATS,
@@ -208,7 +207,7 @@ export function CeQuiMarche({
                   <strong className="text-[28px] font-extrabold leading-tight">{FORMAT_LABELS[ranked[0].format]}</strong>
                   <span className="text-[15px] text-white/90">
                     {count(ranked[0].avgViews)} vues en moyenne sur {ranked[0].count} vidéos
-                    {percent(ranked[0].avgHook) ? `, ${percent(ranked[0].avgHook)} encore là à 3 s` : ""}
+                    {percent(ranked[0].avgShare) ? `, ${percent(ranked[0].avgShare)} de chaque vidéo regardée` : ""}
                     {ranked[1] ? `, contre ${count(ranked[1].avgViews)} pour « ${FORMAT_LABELS[ranked[1].format]} ».` : "."}
                   </span>
                 </section>
@@ -261,7 +260,7 @@ function FormatsCard({ formats, rankedCount, tab }: { formats: ReturnType<typeof
     <section aria-labelledby="formats-titre" className="flex flex-col gap-5 rounded-[26px] bg-white p-6">
       <div className="flex flex-col gap-1">
         <h3 id="formats-titre" className="text-[22px] font-extrabold">Les formats qui marchent</h3>
-        <p className="text-[14px] text-[#4A4540]">Vues moyennes par format, et combien restent après 3 secondes.</p>
+        <p className="text-[14px] text-[#4A4540]">Vues moyennes par format, et quelle part de chaque vidéo est regardée.</p>
       </div>
       {rankedCount === 0 && (
         <div className="flex items-center gap-4 rounded-2xl bg-[#F7F1EA] p-4">
@@ -288,9 +287,9 @@ function FormatsCard({ formats, rankedCount, tab }: { formats: ReturnType<typeof
               </div>
             )}
             <span className="text-[13px] text-[#4A4540]">
-              {f.avgHook !== null
-                ? `Accroche : ${percent(f.avgHook)} encore là à 3 s${f.hookCount < f.count ? ` (sur ${f.hookCount} vidéo${f.hookCount > 1 ? "s" : ""})` : ""}`
-                : "Accroche : aucune courbe donnée pour ces vidéos"}
+              {f.avgShare !== null
+                ? `Part regardée : ${percent(f.avgShare)} de la vidéo en moyenne${f.shareCount < f.count ? ` (sur ${f.shareCount} vidéo${f.shareCount > 1 ? "s" : ""})` : ""}`
+                : "Part regardée : non fournie pour ces vidéos"}
               {!f.ranked && f.format !== "autre" ? " · pas encore classé" : ""}
               {f.format === "autre" ? " · à classer par l’équipe" : ""}
             </span>
@@ -307,8 +306,9 @@ function VideoDetail({ video }: { video: VideoRow }) {
   const [subject, setSubject] = useState(video.subject);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const drop = biggestDrop(video.retention, video.durationSeconds);
-  const hookX = video.durationSeconds && video.durationSeconds > HOOK_SECONDS ? (HOOK_SECONDS / video.durationSeconds) * 520 : null;
+  const drop = biggestDrop(video.retention);
+  // Dashed line: the average viewer leaves here.
+  const leaveX = video.watchShare !== null && video.watchShare < 1 ? video.watchShare * 520 : null;
   const line = video.retention ? curvePoints(video.retention, 520, 200, 10) : null;
   const dropPoint = drop && video.retention ? curvePoints([[drop.at, video.retention.find((p) => p[0] === drop.at)?.[1] ?? 0]], 520, 200, 10).split(",") : null;
   const dropSeconds = drop && video.durationSeconds ? Math.round(drop.at * video.durationSeconds) : null;
@@ -403,26 +403,26 @@ function VideoDetail({ video }: { video: VideoRow }) {
 
       <div className="grid grid-cols-3 gap-3">
         <Stat big value={shortCount(video.views)} label="vues" />
-        <Stat big value={percent(video.hookRate)} missing={missingLabel(video.network, "hook")} label="encore là à 3 s" />
+        <Stat big value={percent(video.watchShare)} missing={missingLabel(video.network, "share")} label="de la vidéo regardée" />
         <Stat big value={seconds(video.avgWatchSeconds)} missing={missingLabel(video.network, "watch")} label="regardé en moyenne" />
       </div>
 
       {line ? (
         <figure className="flex flex-col gap-2">
-          <svg role="img" aria-label={`Courbe d’audience : ${percent(video.hookRate) ?? "?"} encore là à 3 secondes, ${percent(video.retention![video.retention!.length - 1][1])} à la fin`} viewBox="0 0 520 200" preserveAspectRatio="none" className="h-[180px] w-full">
+          <svg role="img" aria-label={`Courbe d’audience : ${percent(video.watchShare) ?? "?"} de la vidéo regardée en moyenne, ${percent(video.retention![video.retention!.length - 1][1])} à la fin`} viewBox="0 0 520 200" preserveAspectRatio="none" className="h-[180px] w-full">
             <polygon points={`0,200 ${line} 520,200`} fill="#C96A2E" fillOpacity="0.16" />
             <polyline points={line} fill="none" stroke="#C96A2E" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-            {hookX !== null && <line x1={hookX} y1="0" x2={hookX} y2="200" stroke="#1F1A16" strokeOpacity="0.45" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+            {leaveX !== null && <line x1={leaveX} y1="0" x2={leaveX} y2="200" stroke="#1F1A16" strokeOpacity="0.45" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
             {dropPoint && <circle cx={dropPoint[0]} cy={dropPoint[1]} r="6" fill="#1F1A16" />}
           </svg>
           <figcaption className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-[#4A4540]">
-            {hookX !== null && <span>Pointillés : fin de l’accroche (3 s)</span>}
+            {leaveX !== null && <span>Pointillés : en moyenne, on part ici{seconds(video.avgWatchSeconds) ? ` (${seconds(video.avgWatchSeconds)})` : ""}</span>}
             {drop && <span>Point noir : plus grosse chute{dropSeconds !== null ? ` vers ${dropSeconds} s` : ""} ({Math.round(drop.lost * 100)} points perdus)</span>}
           </figcaption>
         </figure>
       ) : (
         <p className="rounded-2xl bg-[#F7F1EA] px-4 py-3 text-[14px] text-[#4A4540]">
-          Courbe d’audience : {video.network === "youtube" || video.network === "facebook" ? "pas encore lue pour cette vidéo." : `${missingLabel(video.network, "hook")}.`} Jamais un zéro à la place d’un chiffre qu’on n’a pas.
+          Courbe d’audience : {video.network === "youtube" || video.network === "facebook" ? "pas encore lue pour cette vidéo." : `${missingLabel(video.network, "curve")}.`} Jamais un zéro à la place d’un chiffre qu’on n’a pas.
         </p>
       )}
 
@@ -479,7 +479,7 @@ function TopTen({
           Top 10 vidéos
         </h3>
         <div className="inline-flex rounded-full bg-[#F4EEE6] p-1" role="group" aria-label="Classer par">
-          {(["views", "hook"] as SortKey[]).map((s) => (
+          {(["views", "share"] as SortKey[]).map((s) => (
             <button
               key={s}
               type="button"
@@ -487,7 +487,7 @@ function TopTen({
               onClick={() => setSort(s)}
               className={cn("min-h-9 rounded-full px-3.5 text-[13px] font-extrabold", s === sort ? "bg-white text-[#1F1A16]" : "text-[#6B625B]")}
             >
-              {s === "views" ? "Par vues" : "Par accroche"}
+              {s === "views" ? "Par vues" : "Par part regardée"}
             </button>
           ))}
         </div>
@@ -498,7 +498,7 @@ function TopTen({
         <span>De quoi elle parle</span>
         <span>Format</span>
         <span>Vues</span>
-        <span>Accroche</span>
+        <span>Regardée</span>
         <span>Vue moy.</span>
         <span>J’aime</span>
         <span>Comm.</span>
@@ -532,14 +532,14 @@ function TopTen({
                 <span className="text-[15px] font-extrabold md:hidden">{shortCount(v.views)}</span>
                 <span className="col-start-2 col-end-4 text-[13px] text-[#4A4540] md:hidden">
                   {NETWORK_LABELS[v.network]} · {FORMAT_LABELS[v.format]}
-                  {percent(v.hookRate) ? ` · accroche ${percent(v.hookRate)}` : ""}
+                  {percent(v.watchShare) ? ` · ${percent(v.watchShare)} regardée` : ""}
                 </span>
                 <span className="hidden md:block">
                   <span className="whitespace-nowrap rounded-full bg-[#F4EEE6] px-2.5 py-1 text-[12px] font-extrabold">{FORMAT_LABELS[v.format]}</span>
                 </span>
                 <span className="hidden text-[16px] font-extrabold md:block">{count(v.views)}</span>
-                <span className={cn("hidden md:block", percent(v.hookRate) ? "text-[15px] font-extrabold" : "text-[12px] text-[#6B625B]")}>
-                  {percent(v.hookRate) ?? (v.network === "tiktok" || v.network === "instagram" ? "non fourni" : "–")}
+                <span className={cn("hidden md:block", percent(v.watchShare) ? "text-[15px] font-extrabold" : "text-[12px] text-[#6B625B]")}>
+                  {percent(v.watchShare) ?? (v.network === "tiktok" ? "non fourni" : "–")}
                 </span>
                 <span className={cn("hidden md:block", seconds(v.avgWatchSeconds) ? "text-[15px]" : "text-[12px] text-[#6B625B]")}>
                   {seconds(v.avgWatchSeconds) ?? (v.network === "tiktok" ? "non fourni" : "–")}

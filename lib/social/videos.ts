@@ -1,5 +1,5 @@
 // « Ce qui marche sur nos réseaux » (PRD approved 2026-12-06): formats,
-// subjects, hooks, audience curves and rankings of our videos.
+// subjects, share watched, audience curves and rankings of our videos.
 //
 // No runtime imports, so node:test loads this file directly
 // (lib/social/videos.test.mjs). The network readers are in
@@ -10,9 +10,12 @@
 //     the network's media type (reel, short). It comes from the Studio
 //     (studio_publications.cadence_step), from the team, or is suggested from
 //     the caption.
-//   - accroche (hook): share of viewers still watching at 3 seconds, read on
-//     the audience curve. Only where the network gives a curve (Facebook
-//     videos, YouTube with the Analytics permission).
+//   - part regardée: average watch time divided by the video's length
+//     (Facebook, Instagram Reels, YouTube with Analytics). It replaced the
+//     « accroche à 3 s » on 2026-12-07: Facebook counts a view only after 3 s
+//     and draws its curve from those viewers, and YouTube counts every loop of
+//     a Short, so both curves read 90 to 100 % at 3 s for every video. The
+//     hook is still stored (hook_rate) but not shown.
 //   - durée moyenne vue: average watch time in seconds (Facebook, Instagram
 //     Reels, YouTube with Analytics). TikTok's Display API gives none.
 // A number a network does not give stays null and reads « non fourni par
@@ -89,17 +92,25 @@ export type VideoRow = {
   saves: number | null;
   avgWatchSeconds: number | null;
   hookRate: number | null;
+  /** avgWatchSeconds ÷ durationSeconds, at most 1 (see watchShare). */
+  watchShare: number | null;
   retention: CurvePoint[] | null;
   metricsAt: string | null;
 };
 
 /** What each network can give at best. Shown when a value is missing. */
-export const NETWORK_GIVES: Record<VideoNetwork, { watch: boolean; hook: boolean }> = {
-  tiktok: { watch: false, hook: false },
-  facebook: { watch: true, hook: true },
-  instagram: { watch: true, hook: false },
-  youtube: { watch: true, hook: true },
+export const NETWORK_GIVES: Record<VideoNetwork, { watch: boolean; share: boolean; curve: boolean }> = {
+  tiktok: { watch: false, share: false, curve: false },
+  facebook: { watch: true, share: true, curve: true },
+  instagram: { watch: true, share: true, curve: false },
+  youtube: { watch: true, share: true, curve: true },
 };
+
+/** Share of the video watched on average: average watch time ÷ length, at most 1 (a Short watched twice reads 100 %). */
+export function watchShare(avgWatchSeconds: number | null, durationSeconds: number | null): number | null {
+  if (avgWatchSeconds === null || !durationSeconds || durationSeconds <= 0 || !Number.isFinite(avgWatchSeconds)) return null;
+  return Math.round(Math.min(1, Math.max(0, avgWatchSeconds / durationSeconds)) * 10000) / 10000;
+}
 
 // --- Format and subject --------------------------------------------------------
 
@@ -160,6 +171,8 @@ export function subjectOf(caption: string, max = 90): string {
     .replace(/\broogobf\.com\b/gi, " ")
     .replace(/#[\p{L}\p{N}_]+/gu, " ")
     .replace(/\+?\d[\d .]{7,}\d/g, " ")
+    // No emoji in product copy: captions often open with one.
+    .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u200d\uFE0F]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
   const first = (flat.split(/(?<=[.!?])\s+/)[0] ?? "").trim();
@@ -208,14 +221,11 @@ export function hookFromCurve(curve: CurvePoint[] | null, durationSeconds: numbe
   return Math.round(curveAt(curve, HOOK_SECONDS / durationSeconds) * 10000) / 10000;
 }
 
-/** The steepest fall between two points once the hook is over: where it ends and how many points (0..1) were lost. */
-export function biggestDrop(curve: CurvePoint[] | null, durationSeconds: number | null): { at: number; lost: number } | null {
+/** The steepest fall between two points: where it ends and how many points (0..1) were lost. */
+export function biggestDrop(curve: CurvePoint[] | null): { at: number; lost: number } | null {
   if (!curve) return null;
-  const after = durationSeconds ? HOOK_SECONDS / durationSeconds : 0;
   let best: { at: number; lost: number } | null = null;
   for (let i = 1; i < curve.length; i += 1) {
-    // Falls that start inside the hook are the hook itself, read on its own.
-    if (curve[i - 1][0] < after) continue;
     const lost = curve[i - 1][1] - curve[i][1];
     if (lost > 0 && (!best || lost > best.lost)) best = { at: curve[i][0], lost: Math.round(lost * 10000) / 10000 };
   }
@@ -269,11 +279,11 @@ export function inPeriod<T extends { postedAt: string }>(videos: T[], period: Pe
   return videos.filter((v) => Date.parse(v.postedAt) >= from);
 }
 
-export type SortKey = "views" | "hook";
+export type SortKey = "views" | "share";
 
-/** Top `n` by views (default) or by hook; videos without the number go last, then by views. */
-export function topVideos<T extends Pick<VideoRow, "views" | "hookRate" | "postedAt">>(videos: T[], sort: SortKey = "views", n = 10): T[] {
-  const key = (v: T) => (sort === "hook" ? v.hookRate : v.views);
+/** Top `n` by views (default) or by share watched; videos without the number go last, then by views. */
+export function topVideos<T extends Pick<VideoRow, "views" | "watchShare" | "postedAt">>(videos: T[], sort: SortKey = "views", n = 10): T[] {
+  const key = (v: T) => (sort === "share" ? v.watchShare : v.views);
   return [...videos]
     .sort((a, b) => {
       const ka = key(a);
@@ -294,9 +304,9 @@ export type FormatStat = {
   count: number;
   /** Average views of the videos that have a view count. */
   avgViews: number | null;
-  /** Average hook of the videos that have one, null if none. */
-  avgHook: number | null;
-  hookCount: number;
+  /** Average share watched of the videos that have one, null if none. */
+  avgShare: number | null;
+  shareCount: number;
   avgWatchSeconds: number | null;
   ranked: boolean;
 };
@@ -304,19 +314,19 @@ export type FormatStat = {
 const avg = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
 
 /** Formats best first by average views; « autre » and formats with too few videos come after the ranked ones. */
-export function formatStats(videos: Pick<VideoRow, "format" | "views" | "hookRate" | "avgWatchSeconds">[]): FormatStat[] {
+export function formatStats(videos: Pick<VideoRow, "format" | "views" | "watchShare" | "avgWatchSeconds">[]): FormatStat[] {
   const groups = new Map<VideoFormat, typeof videos>();
   for (const v of videos) groups.set(v.format, [...(groups.get(v.format) ?? []), v]);
   const stats = [...groups.entries()].map(([format, list]): FormatStat => {
-    const hooks = list.map((v) => v.hookRate).filter((h): h is number => h !== null);
+    const shares = list.map((v) => v.watchShare).filter((h): h is number => h !== null);
     const views = list.map((v) => v.views).filter((x): x is number => x !== null);
     const watch = list.map((v) => v.avgWatchSeconds).filter((x): x is number => x !== null);
     return {
       format,
       count: list.length,
       avgViews: views.length ? Math.round(avg(views)!) : null,
-      avgHook: hooks.length ? Math.round(avg(hooks)! * 10000) / 10000 : null,
-      hookCount: hooks.length,
+      avgShare: shares.length ? Math.round(avg(shares)! * 10000) / 10000 : null,
+      shareCount: shares.length,
       avgWatchSeconds: watch.length ? Math.round(avg(watch)! * 10) / 10 : null,
       ranked: format !== "autre" && list.length >= MIN_VIDEOS_PER_FORMAT && views.length > 0,
     };
@@ -325,7 +335,7 @@ export function formatStats(videos: Pick<VideoRow, "format" | "views" | "hookRat
 }
 
 /** The best ranked format, for the sentence on the Accueil social card. */
-export function bestFormat(videos: Pick<VideoRow, "format" | "views" | "hookRate" | "avgWatchSeconds">[]): FormatStat | null {
+export function bestFormat(videos: Pick<VideoRow, "format" | "views" | "watchShare" | "avgWatchSeconds">[]): FormatStat | null {
   const first = formatStats(videos)[0];
   return first && first.ranked ? first : null;
 }
@@ -358,7 +368,7 @@ export function seconds(s: number | null | undefined): string | null {
 }
 
 /** « non fourni par TikTok » when the network never gives this number, « pas encore lu » otherwise. */
-export function missingLabel(network: VideoNetwork, what: "watch" | "hook"): string {
+export function missingLabel(network: VideoNetwork, what: "watch" | "share" | "curve"): string {
   return NETWORK_GIVES[network][what] ? "pas encore lu" : `non fourni par ${NETWORK_LABELS[network]}`;
 }
 

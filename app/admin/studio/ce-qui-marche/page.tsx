@@ -10,7 +10,7 @@ export const metadata = { title: "Ce qui marche sur nos réseaux | Studio" };
 
 // Studio > Ce qui marche (PRD « Ce qui marche sur nos réseaux », approved
 // 2026-12-06): which formats get views and keep people, the top 10 videos,
-// and each video's hook, watch time and audience curve where the network
+// and each video's share watched, watch time and audience curve where the network
 // gives them. Access: studio.use (app/admin/studio/layout.tsx). Numbers come
 // from the nightly read (/api/cron/social-videos, migration 120).
 export default async function CeQuiMarchePage() {

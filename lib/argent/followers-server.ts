@@ -4,7 +4,7 @@
 // Statistiques). Read-only.
 
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { FORMAT_LABELS, bestFormat, type VideoFormat } from "@/lib/social/videos";
+import { FORMAT_LABELS, bestFormat, watchShare, type VideoFormat } from "@/lib/social/videos";
 
 export const FOLLOWER_METRICS = ["tiktok_followers", "facebook_followers", "instagram_followers", "youtube_subscribers"] as const;
 export type FollowerMetric = (typeof FOLLOWER_METRICS)[number];
@@ -22,17 +22,20 @@ async function bestFormat30(now: Date): Promise<BestFormat | null> {
   const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
   const { data, error } = await supabaseAdmin
     .from("social_videos")
-    .select("format, views, hook_rate, avg_watch_seconds")
+    .select("format, views, avg_watch_seconds, duration_seconds")
     .gte("posted_at", since)
     .limit(1000);
   if (error || !data) return null;
   const best = bestFormat(
-    (data as { format: VideoFormat; views: number | null; hook_rate: number | string | null; avg_watch_seconds: number | string | null }[]).map((r) => ({
-      format: r.format,
-      views: r.views === null ? null : Number(r.views),
-      hookRate: r.hook_rate === null ? null : Number(r.hook_rate),
-      avgWatchSeconds: r.avg_watch_seconds === null ? null : Number(r.avg_watch_seconds),
-    })),
+    (data as { format: VideoFormat; views: number | null; avg_watch_seconds: number | string | null; duration_seconds: number | string | null }[]).map((r) => {
+      const watch = r.avg_watch_seconds === null ? null : Number(r.avg_watch_seconds);
+      return {
+        format: r.format,
+        views: r.views === null ? null : Number(r.views),
+        watchShare: watchShare(watch, r.duration_seconds === null ? null : Number(r.duration_seconds)),
+        avgWatchSeconds: watch,
+      };
+    }),
   );
   return best ? { label: FORMAT_LABELS[best.format], avgViews: best.avgViews, count: best.count } : null;
 }
