@@ -1,0 +1,13 @@
+# Supabase CLI settings for the Edge Functions of this repository only.
+# The database schema is managed by the numbered files in migrations/, run by
+# hand (see migrations/README.md); do not use `supabase db push` or
+# `supabase config push` against the Roogo project from this file.
+project_id = "roogo-web"
+
+[functions.whatsapp-webhook]
+# Meta cannot send a Supabase JWT: the function checks X-Hub-Signature-256.
+verify_jwt = false
+
+[functions.whatsapp-media-worker]
+# Authenticated by WHATSAPP_WORKER_SECRET (header x-worker-secret).
+verify_jwt = false
