@@ -18,6 +18,7 @@ import {
   VIDEO_NETWORKS,
   formatFromCadence,
   normalizeCurve,
+  permalinkId,
   subjectOf,
   suggestFormat,
   type CurvePoint,
@@ -90,10 +91,12 @@ async function studioLinks(): Promise<Map<string, StudioLink>> {
     return new Map();
   }
   const links = new Map<string, StudioLink>();
-  for (const p of (data ?? []) as { id: string; cadence_step: string | null; media_type: string | null; caption: string | null; results: Record<string, { remote_id?: string | null }> | null }[]) {
+  for (const p of (data ?? []) as { id: string; cadence_step: string | null; media_type: string | null; caption: string | null; results: Record<string, { remote_id?: string | null; permalink?: string | null }> | null }[]) {
+    const link = { id: p.id, format: formatFromCadence(p.cadence_step, p.media_type), caption: p.caption ?? "" };
     for (const [network, result] of Object.entries(p.results ?? {})) {
-      const remote = result?.remote_id;
-      if (remote) links.set(`${network}:${remote}`, { id: p.id, format: formatFromCadence(p.cadence_step, p.media_type), caption: p.caption ?? "" });
+      // Facebook keeps the reel's video id (not the post id) and TikTok posts
+      // made by hand keep only the link, so the id in the link counts too.
+      for (const key of [result?.remote_id, permalinkId(result?.permalink)]) if (key) links.set(`${network}:${key}`, link);
     }
   }
   return links;
@@ -103,8 +106,12 @@ function studioLinkFor(links: Map<string, StudioLink>, v: VideoReading): StudioL
   const direct = links.get(`${v.network}:${v.remoteId}`);
   if (direct) return direct;
   // Facebook post ids are « <page>_<post> »; Studio may have kept either half.
-  if (v.network === "facebook" && v.remoteId.includes("_")) return links.get(`facebook:${v.remoteId.split("_")[1]}`) ?? null;
-  return null;
+  if (v.network === "facebook" && v.remoteId.includes("_")) {
+    const half = links.get(`facebook:${v.remoteId.split("_")[1]}`);
+    if (half) return half;
+  }
+  const fromLink = permalinkId(v.permalink);
+  return fromLink ? links.get(`${v.network}:${fromLink}`) ?? null : null;
 }
 
 // --- Nightly collect ---------------------------------------------------------

@@ -148,6 +148,12 @@ export function suggestFormat(caption: string, kind: VideoReading["kind"] = "vid
 }
 
 /** One readable line about what the video talks about: the caption's first sentence, without hashtags, links or phone numbers. */
+/** The post's own id inside its link (reel, video or Short), or null. */
+export function permalinkId(url: string | null | undefined): string | null {
+  const match = /\/(?:reels?|videos?|shorts|p)\/([A-Za-z0-9_-]+)/.exec(url ?? "");
+  return match ? match[1] : null;
+}
+
 export function subjectOf(caption: string, max = 90): string {
   const flat = caption
     .replace(/https?:\/\/\S+/g, " ")
