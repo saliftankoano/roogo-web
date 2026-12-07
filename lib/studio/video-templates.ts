@@ -7,7 +7,13 @@
 
 export type VideoTemplateId = "visite-pov" | "presentateur-coin" | "mosaique-animee";
 
-export const VIDEO_TEMPLATES: { id: VideoTemplateId; label: string; description: string }[] = [
+export const VIDEO_TEMPLATES: {
+  id: VideoTemplateId;
+  label: string;
+  description: string;
+  /** Staff training video for this template (unlisted YouTube), linked from the editor. */
+  trainingVideoUrl?: string;
+}[] = [
   {
     id: "visite-pov",
     label: "Visite POV",
@@ -26,6 +32,7 @@ export const VIDEO_TEMPLATES: { id: VideoTemplateId; label: string; description:
     label: "Mosaïque animée",
     description:
       "Les photos du bien en mosaïque, chacune s'agrandit à son tour pendant la voix off, puis l'affiche entière avec le prix et le numéro.",
+    trainingVideoUrl: "https://youtu.be/9NgNivRIzO8",
   },
 ];
 
