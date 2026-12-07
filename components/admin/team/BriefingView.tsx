@@ -11,6 +11,13 @@ import { cn } from "@/lib/utils";
 import type { DemandeView } from "@/lib/team-tasks/core";
 import type { BriefingPayload, ViewItem } from "@/lib/team-tasks/server";
 import type { GoalsPayload } from "@/lib/team-goals/server";
+import { MoneyFirst } from "@/components/admin/argent/MoneyFirst";
+import type { MoneySummary } from "@/lib/ventes-3d/server";
+import type { FollowersSummary } from "@/lib/argent/followers-server";
+
+type MoneyFirstProps = { summary: MoneySummary | null; followers: FollowersSummary | null; isFounder: boolean };
+/** Shown in the grouped social card instead, for finances.view (PRD Accueil). */
+const FOLLOWER_GOAL_METRICS = ["tiktok_followers", "facebook_followers", "instagram_followers", "youtube_subscribers"];
 import { TaskComposer, type ComposerGoal } from "./TaskComposer";
 import { AsksBlock, MyAsksBlock, ReplyCards, type AskAction } from "./AsksBlock";
 import { CallPanel } from "./CallPanel";
@@ -106,12 +113,14 @@ function emptyGoals(data: BriefingPayload): GoalsPayload {
   };
 }
 
-export function BriefingView({ initial, dayReport = null, socialInbox = null }: {
+export function BriefingView({ initial, dayReport = null, socialInbox = null, money = null }: {
   initial: BriefingPayload;
   /** « Fin de journée » (migration 099). Null when it could not be loaded. */
   dayReport?: MyDayReportPayload | null;
   /** Studio > Réseaux « À répondre » counts (Conseiller and above). Null to hide. */
   socialInbox?: InboxCounts | null;
+  /** Money first: 3D money and grouped social cards (finances.view). Null to hide. */
+  money?: MoneyFirstProps | null;
 }) {
   const { data, overrides, busy, error, refresh, run, toggle } = useBriefing(initial);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -170,6 +179,8 @@ export function BriefingView({ initial, dayReport = null, socialInbox = null }: 
         </div>
       )}
 
+      {money && <MoneyFirst {...money} />}
+
       {!data.tasksReady && <SetupNotice />}
       {socialInbox && waitingSentence(socialInbox) && (
         <Link
@@ -220,7 +231,7 @@ export function BriefingView({ initial, dayReport = null, socialInbox = null }: 
 
       {/* Nos objectifs (merged from /admin/objectifs, 2026-10-21): the principle, the goals, then on the phone the levers tally. */}
       {initial.goals && <PrincipleBand />}
-      {initial.goals && <GoalsStrip ui={goalsUi} />}
+      {initial.goals && <GoalsStrip ui={goalsUi} hideMetrics={money ? FOLLOWER_GOAL_METRICS : undefined} />}
       {initial.goals && <LeversTally tally={goalsUi.data.tally} className="lg:hidden" />}
 
       {error && (

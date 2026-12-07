@@ -1131,7 +1131,7 @@ Why this design: [decision](./DECISIONS.md#publier-une-vidéo-one-upload-to-driv
 
 ## How does the WhatsApp agent receive voice notes? (phase 1, 2026-12-06)
 
-Field staff send WhatsApp voice notes and texts to a **dedicated test number** (app « WhatsApp Agent », Meta Cloud API). Phase 1 only receives, authenticates, records and stores them. Transcription, AI extraction, CRM and reports come later. Branch `feat/whatsapp-agent-webhook`; not deployed.
+Field staff send WhatsApp voice notes and texts to a **dedicated test number** (app « WhatsApp Agent », Meta Cloud API). Phase 1 only receives, authenticates, records and stores them. Transcription, AI extraction, CRM and reports come later. Branch `feat/whatsapp-agent-webhook`. Live on the test number since 2026-12-06 (both functions deployed, migration 121 run, end-to-end test passed); permanent System User token since 2026-12-07; the five-minute cron has been on since 2026-12-07 (first run answered 200 at 12:55 UTC). Only Salif is an authorized sender so far.
 
 **Shape.** Two Supabase Edge Functions, the first in this repository (`supabase/functions/`, Deno, excluded from the Next.js type-check and ESLint), and migration 121.
 

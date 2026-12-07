@@ -27,8 +27,10 @@ export const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 export const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
 export const YOUTUBE_READONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
 export const YOUTUBE_UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
-/** Asked once so nobody reconnects when publishing arrives (PRD 1.4). */
-export const YOUTUBE_SCOPE = `${YOUTUBE_READONLY_SCOPE} ${YOUTUBE_UPLOAD_SCOPE}`;
+/** Watch time and audience curves per video (PRD « Ce qui marche sur nos réseaux », 2026-12-06). */
+export const YOUTUBE_ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly";
+/** Asked once so nobody reconnects when publishing arrives (PRD 1.4). Analytics added 2026-12-06: a channel connected before must reconnect once. */
+export const YOUTUBE_SCOPE = `${YOUTUBE_READONLY_SCOPE} ${YOUTUBE_UPLOAD_SCOPE} ${YOUTUBE_ANALYTICS_SCOPE}`;
 export const YOUTUBE_CALLBACK_PATH = "/api/admin/social/youtube/callback";
 /** Refresh the access token when it has less than this left. */
 export const REFRESH_MARGIN_MS = 10 * 60 * 1000;

@@ -17,7 +17,23 @@ out. Newest first. For what shipped and when, see
 - A Vercel cron for recovery: it would split the worker across two runtimes.
 - Storing Meta's media URL: it expires after 5 minutes and carries a signature.
 
-**Status:** Built on `feat/whatsapp-agent-webhook`, not deployed. Reopens if Roogo gets an Official Business Account (groups) or moves the number to production. How it works: [system](./SYSTEM.md#how-does-the-whatsapp-agent-receive-voice-notes-phase-1-2026-12-06).
+**Status:** Live on the test number since 2026-12-06 (functions deployed, migration 121 run, Meta webhook subscribed); permanent System User token since 2026-12-07; 5-minute retry cron on since 2026-12-07. Reopens if Roogo gets an Official Business Account (groups) or moves the number to production. How it works: [system](./SYSTEM.md#how-does-the-whatsapp-agent-receive-voice-notes-phase-1-2026-12-06).
+
+### Ce qui marche: format is ours, hook read on the curve, a missing number is never 0 — 2026-12-06
+
+**Decision:** A video's **format** is the kind of video we made (Sketch humour, Visite POV, Appel propriétaires, Éducatif, VSL, Visite 3D, Carrousel, Autre), not the network's media type. It comes from the Studio step when the Studio posted it, else it is guessed from clear caption words (anything unclear stays « Autre »), and a format or subject the team sets is never overwritten by the nightly read. The **hook** is the share still watching at 3 seconds, read on the audience curve, so it exists only where a network gives a curve (Facebook videos, YouTube with Analytics). A format is ranked only from 3 videos. Numbers a network never gives stay NULL and read « non fourni par <réseau> »; a number a network did not give on one night keeps the previous night's value.
+
+**Why:** Salif asked « what type of content is working best », which is about our formats, not reels versus posts. Inventing a hook from views or likes would mislead the team, and the PRD guardrail is « zero 0 shown where a network gives no data ».
+
+**Ruled out:** a hook proxy for TikTok and Instagram; ranking formats from one or two videos; asking the team to tag every past video before anything shows.
+
+### Ventes 3D: amounts stored in FCFA, USD only a reading; below-tier packages wait for the Fondateur — 2026-12-06
+
+**Decision:** Every 3D sale, instalment, receipt and contract is stored and written in FCFA. USD is a display choice per device, at one team rate kept with its history (`taux_usd`, 550 by default, only the Fondateur changes it, 100 to 2 000). A package price below the tier (15 000 FCFA per space up to 5, then 10 000) waits for the Fondateur's « Accepter » before a contract can be made; a package above the tier needs no approval. Contracts are rendered on demand from saved field versions (`ventes_3d_contrats`), not stored as files; receipts are numbered `V3D-NNN-position` when an instalment is marked paid, and an instalment cannot be marked twice.
+
+**Why:** Salif, 2026-12-06: move the Accueil to money, starting with the 3D visits, and « add the currency near numbers ». Contracts and receipts are legal records in FCFA; a converted figure would drift with the rate. The approval threshold and rate range were the PRDs' recommended answers, taken as approved when Salif said « let's build now ».
+
+**Ruled out:** storing USD amounts; letting the Directeur approve below-tier prices; storing generated PDFs (versions of the fields are enough to re-render them exactly).
 
 ### Web speed: fix the region and Redis first, then the page weight — 2026-11-28
 

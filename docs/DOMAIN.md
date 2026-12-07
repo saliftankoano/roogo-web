@@ -495,3 +495,23 @@ and review state independently govern what the user may submit or edit.
 **Why it matters for building:** Public holidays are not skipped yet. Slots come from `STUDIO_PUBLISH_SLOTS`.
 
 **Evidence:** [Decision](./DECISIONS.md#studio-publishing-calendar-founder-approval-and-direct-meta-posting--2026-10-12).
+
+## Ce qui marche (social video performance)
+
+### Format, accroche, durée moyenne vue
+
+**Meaning:** On Studio > Ce qui marche, a video's **format** is the kind of video we made (Sketch humour, Visite POV, Appel propriétaires, Éducatif, VSL, Visite 3D, Carrousel, Autre). The **accroche** (hook) is the share of viewers still watching at 3 seconds, read on the network's audience curve. **Durée moyenne vue** is the average watch time. « Non fourni par TikTok » means the network never gives that number; it is never shown as 0.
+
+**Origin:** 2026-12-06 (Salif), « what type of content is working best ».
+
+**Why it matters for building:** Format is stored with its source (`studio`, `equipe`, `suggestion`); never overwrite an `equipe` value. Keep NULL for numbers a network does not give.
+
+## Ventes 3D and money
+
+### Vente 3D, tranche, reçu
+
+**Meaning:** A **vente 3D** is a business client (restaurant, hotel, venue) who signed for a 3D virtual tour sold by the team, referenced `V3D-NNN`. It is paid in **tranches**, each due at a moment (signature, captation, première version, lien final) or on a date; a tranche marked paid gets a numbered **reçu** `V3D-NNN-position`. **Encaissé** is what the paid tranches brought in; **à recevoir** is what the unpaid tranches of signed, not cancelled sales still owe. Online 3D bookings from the app (`bookings`) are a different thing, counted in « encaissé » on Accueil only.
+
+**Origin:** 2026-12-06 (Salif), « move our mindset towards money metrics ».
+
+**Why it matters for building:** Store amounts in FCFA only; USD is a reading at the team rate (`taux_usd`). A **forfait** below the **grille** (15 000 FCFA per space up to 5, then 10 000) waits for the Fondateur before the contract.
