@@ -68,3 +68,7 @@ apply_migration*
 supabase/.temp/
 
 !scripts/test-property-request-dashboard.mjs
+
+# Vercel build filtering and regression tests
+!scripts/vercel-ignore-build.mjs
+!scripts/vercel-ignore-build.test.mjs
