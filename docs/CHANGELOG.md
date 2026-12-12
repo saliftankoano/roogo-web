@@ -8,6 +8,7 @@ Unreleased work, including the ROO-20 draft PRs, is tracked in [ROADMAP.md](./RO
 
 ## 2026-12-07
 
+- **Ce qui marche: « part regardée » replaces the 3-second hook** (web, branch `feat/ce-qui-marche-part-regardee`): average watch time ÷ length for each video, per format, in the top 10 (« Par part regardée ») and on the curve (dashed line where the average viewer leaves; the biggest drop is now read on the whole curve). Instagram now has this number too. Subjects drop the emoji that captions often start with. No migration. Why: [decision](./DECISIONS.md).
 - **Ce qui marche: Studio links and YouTube note** (web, branch `fix/ce-qui-marche-liens-studio`): the first nightly read (01:15 UTC) linked Studio posts on YouTube and Instagram only. Facebook rows carry the post id while the Studio keeps the reel's video id, and TikTok posts made by hand keep only their link, so a Studio post is now also matched by the id inside its link (`permalinkId`). When Google says the YouTube Analytics API is off, the note now names the Google Cloud project number from Google's message. Found: Studio posts have no `cadence_step` today, so their format still comes from the caption.
 
 ## 2026-12-06
