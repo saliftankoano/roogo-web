@@ -1,3 +1,4 @@
+import { readCartesiaErrorCode } from "./tts-errors";
 import { STUDIO_LANGUAGE, STUDIO_TTS_MODEL } from "./voices";
 
 // One place for the Cartesia speech call. The request shape (version header,
@@ -6,7 +7,7 @@ import { STUDIO_LANGUAGE, STUDIO_TTS_MODEL } from "./voices";
 
 export type SpeechResult =
   | { ok: true; audio: Buffer }
-  | { ok: false; status: number };
+  | { ok: false; status: number; errorCode: string | null };
 
 export async function synthesizeSpeech(input: {
   apiKey: string;
@@ -34,8 +35,14 @@ export async function synthesizeSpeech(input: {
   });
 
   if (!response.ok) {
-    // Status only: the body may echo request details.
-    return { ok: false, status: response.status };
+    // Status and Cartesia's error code only: the body may echo request
+    // details, so it is read for the code and never kept or logged.
+    const body = await response.text().catch(() => "");
+    return {
+      ok: false,
+      status: response.status,
+      errorCode: readCartesiaErrorCode(body),
+    };
   }
   return { ok: true, audio: Buffer.from(await response.arrayBuffer()) };
 }
