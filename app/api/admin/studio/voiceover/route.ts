@@ -19,6 +19,10 @@ import { isVoiceUsable, STUDIO_TTS_MODEL } from "@/lib/studio/voices";
 import { loadVoiceByKey } from "@/lib/studio/voices-server";
 import { synthesizeSpeech } from "@/lib/studio/cartesia-tts";
 import {
+  describeSpeechFailure,
+  speechFailureNote,
+} from "@/lib/studio/tts-errors";
+import {
   canWriteConversation,
   loadConversation,
 } from "@/lib/studio/conversations-server";
@@ -118,16 +122,16 @@ export async function POST(req: Request) {
     );
   }
 
-  const fail = async (message: string, status = 502) => {
+  const fail = async (
+    note: string,
+    status = 502,
+    shown = "La voix n'a pas pu être générée. Réessayez.",
+  ) => {
     await supabaseAdmin
       .from("studio_generations")
-      .update({ status: "failed", error: message.slice(0, 300) })
+      .update({ status: "failed", error: note.slice(0, 300) })
       .eq("id", reservationId);
-    return errorResponse(
-      "La voix n'a pas pu être générée. Réessayez.",
-      status,
-      req,
-    );
+    return errorResponse(shown, status, req);
   };
 
   try {
@@ -137,8 +141,18 @@ export async function POST(req: Request) {
       text: spoken,
     });
     if (!speech.ok) {
-      console.error("Studio: Cartesia returned", speech.status);
-      return await fail(`cartesia ${speech.status}`);
+      const failure = describeSpeechFailure(speech.status, speech.errorCode);
+      console.error(
+        "Studio: Cartesia returned",
+        speech.status,
+        speech.errorCode ?? "no error code",
+        failure.reason,
+      );
+      return await fail(
+        speechFailureNote(speech.status, speech.errorCode),
+        failure.httpStatus,
+        failure.message,
+      );
     }
 
     const audio = speech.audio;

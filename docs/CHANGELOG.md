@@ -6,6 +6,10 @@ What shipped, when. One line each, newest first. The _why_ lives in
 
 Unreleased work, including the ROO-20 draft PRs, is tracked in [ROADMAP.md](./ROADMAP.md). Do not infer a release from local validation or preview deployment.
 
+## 2026-12-14
+
+- **Studio voice errors name their reason** (web, branch `fix/studio-voice-error-reason`, not live yet, no migration): Ablassé could not generate voices and the Studio only said « La voix n'a pas pu être générée. Réessayez. » for every Cartesia failure. The voice-over and glossary « Écouter » routes now read Cartesia's error code and say what happened: no credits left (402 or `quota_exceeded`, « Prévenez Salif pour qu'il recharge le compte »), key refused (401/403), service busy (429 or `concurrency_limited`), voice or model unavailable (404 or `voice_not_found`, `model_not_found`, `voice_model_mismatch`, `language_not_supported`), plan limit (`plan_upgrade_required`). `studio_generations.error` now keeps the status and the code, e.g. `cartesia 402 quota_exceeded`. The body is read for the code only, never logged. Rules in `lib/studio/tts-errors.ts` with tests. Note: Cartesia Pro is 100K credits a month (1 per character) while the Studio allows each staff member 15 USD a month at the 0.03 USD per 1,000 characters estimate, about 500K characters, so the Cartesia balance runs out long before the Studio cap.
+
 ## 2026-12-07
 
 - **Ce qui marche: Studio links and YouTube note** (web, branch `fix/ce-qui-marche-liens-studio`): the first nightly read (01:15 UTC) linked Studio posts on YouTube and Instagram only. Facebook rows carry the post id while the Studio keeps the reel's video id, and TikTok posts made by hand keep only their link, so a Studio post is now also matched by the id inside its link (`permalinkId`). When Google says the YouTube Analytics API is off, the note now names the Google Cloud project number from Google's message. Found: Studio posts have no `cadence_step` today, so their format still comes from the caption.
