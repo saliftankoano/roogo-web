@@ -21,6 +21,7 @@ import {
   permalinkId,
   subjectOf,
   suggestFormat,
+  watchShare,
   type CurvePoint,
   type FormatSource,
   type VideoFormat,
@@ -267,6 +268,7 @@ export function toVideoRow(r: DbRow): VideoRow {
     saves: n(r.saves),
     avgWatchSeconds: n(r.avg_watch_seconds),
     hookRate: n(r.hook_rate),
+    watchShare: watchShare(n(r.avg_watch_seconds), n(r.duration_seconds)),
     retention: normalizeCurve(r.retention),
     metricsAt: r.metrics_at,
   };
