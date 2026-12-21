@@ -9,6 +9,10 @@ import {
   startOfMonthIso,
 } from "@/lib/studio/budget";
 import { synthesizeSpeech } from "@/lib/studio/cartesia-tts";
+import {
+  describeSpeechFailure,
+  speechFailureNote,
+} from "@/lib/studio/tts-errors";
 import { getMonthlyCapUsd } from "@/lib/studio/server";
 import { isVoiceUsable, STUDIO_TTS_MODEL } from "@/lib/studio/voices";
 import { loadVoiceByKey } from "@/lib/studio/voices-server";
@@ -101,12 +105,27 @@ export async function POST(req: Request) {
     text: phrase,
   });
   if (!speech.ok) {
-    console.error("Studio: preview Cartesia returned", speech.status);
+    const failure = describeSpeechFailure(speech.status, speech.errorCode);
+    console.error(
+      "Studio: preview Cartesia returned",
+      speech.status,
+      speech.errorCode ?? "no error code",
+      failure.reason,
+    );
     await supabaseAdmin
       .from("studio_generations")
-      .update({ status: "failed", error: `cartesia ${speech.status}` })
+      .update({
+        status: "failed",
+        error: speechFailureNote(speech.status, speech.errorCode),
+      })
       .eq("id", reservationId);
-    return errorResponse("L'écoute n'a pas pu être générée.", 502, req);
+    return errorResponse(
+      failure.reason === "other"
+        ? "L'écoute n'a pas pu être générée."
+        : failure.message,
+      failure.httpStatus,
+      req,
+    );
   }
 
   await supabaseAdmin
