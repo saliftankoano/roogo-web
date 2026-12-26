@@ -5,6 +5,16 @@ out. Newest first. For what shipped and when, see
 [`CHANGELOG.md`](./CHANGELOG.md); for how things work, see
 [`SYSTEM.md`](./SYSTEM.md).
 
+### The server believes only what it can check — 2026-12-26
+
+**Decision:** Four rules for every API route. (1) An account type comes from Clerk public or private metadata, never from unsafe metadata, and an account is linked to an existing `users` row only through a verified primary email. (2) A PawaPay callback is a hint: the route asks PawaPay for the real state with our key, and acts on that answer. (3) Amounts, months and dates come from the server's own records, never from the request; a payment type without a server price is refused. (4) A new table gets RLS and no client grants, and a new `SECURITY DEFINER` function gets `REVOKE ... FROM PUBLIC, anon, authenticated`, in the migration that creates it.
+
+**Why:** A security review on 2026-12-26 found routes that trusted the caller for one of these.
+
+**Trade-offs:** If PawaPay's status API is down, callbacks answer 503 and PawaPay sends them again, so a payment can confirm a few minutes later. A payout that ends in a timeout stays « en cours » until a callback settles it, rather than being offered for withdrawal again.
+
+**Ruled out / alternatives:** a script Content-Security-Policy now: Clerk, PostHog and Meta load their own scripts, so it needs a report-only trial first.
+
 ### WhatsApp agent phase 1: Supabase Edge Functions, a dedicated number, a durable job table — 2026-12-06
 
 **Decision:** Field staff voice notes arrive on a dedicated WhatsApp Cloud API test number (app « WhatsApp Agent »), not on Roogo's customer numbers, and not in a WhatsApp group. Phase 1 is two Supabase Edge Functions (`whatsapp-webhook`, `whatsapp-media-worker`) plus migration 121. Ingestion is one RPC transaction keyed on the WhatsApp message id. Audio downloads are rows in `whatsapp_media_jobs`, claimed with `FOR UPDATE SKIP LOCKED` and a lease, started at once with `EdgeRuntime.waitUntil` and recovered by a five-minute pg_cron call that is activated separately. Salif specified the architecture and approved it on 2026-12-06.

@@ -1,3 +1,4 @@
+import { userRowCan } from "@/lib/staff-access-server";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { auth } from "@clerk/nextjs/server";
@@ -7,6 +8,33 @@ const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
+
+/** Staff who write listings, or an owner (limited to their own properties). */
+async function slotEditor(clerkId: string) {
+  const { data: user } = await supabaseAdmin
+    .from("users")
+    .select("*")
+    .eq("clerk_id", clerkId)
+    .maybeSingle();
+  if (!user) return null;
+  if (userRowCan(user, "listings.write")) return { id: user.id, staff: true };
+  return ["owner", "agent"].includes(user.user_type)
+    ? { id: user.id, staff: false }
+    : null;
+}
+
+async function mayEditProperty(
+  editor: { id: string; staff: boolean },
+  propertyId: string,
+) {
+  if (editor.staff) return true;
+  const { data: property } = await supabaseAdmin
+    .from("properties")
+    .select("agent_id")
+    .eq("id", propertyId)
+    .maybeSingle();
+  return !!property && property.agent_id === editor.id;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,18 +46,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify user is staff, owner, or founder
-    const { data: user, error: userError } = await supabaseAdmin
-      .from("users")
-      .select("user_type")
-      .eq("clerk_id", userId)
-      .single();
-
-    if (
-      userError ||
-      !user ||
-      !["staff", "owner", "founder"].includes(user.user_type)
-    ) {
+    const user = await slotEditor(userId);
+    if (!user) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -41,6 +59,10 @@ export async function POST(request: NextRequest) {
         { error: "Missing required fields" },
         { status: 400 }
       );
+    }
+
+    if (!(await mayEditProperty(user, property_id))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { data, error } = await supabaseAdmin
@@ -60,7 +82,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error("Error creating slot:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Failed to save the slot" }, { status: 500 });
     }
 
     return NextResponse.json(data);
@@ -81,18 +103,8 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify user is staff, owner, or founder
-    const { data: user, error: userError } = await supabaseAdmin
-      .from("users")
-      .select("user_type")
-      .eq("clerk_id", userId)
-      .single();
-
-    if (
-      userError ||
-      !user ||
-      !["staff", "owner", "founder"].includes(user.user_type)
-    ) {
+    const user = await slotEditor(userId);
+    if (!user) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -103,6 +115,18 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Missing slot ID" }, { status: 400 });
     }
 
+    const { data: slot } = await supabaseAdmin
+      .from("open_house_slots")
+      .select("property_id")
+      .eq("id", slotId)
+      .maybeSingle();
+    if (!slot) {
+      return NextResponse.json({ error: "Slot not found" }, { status: 404 });
+    }
+    if (!(await mayEditProperty(user, slot.property_id))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const { error } = await supabaseAdmin
       .from("open_house_slots")
       .delete()
@@ -110,7 +134,7 @@ export async function DELETE(request: NextRequest) {
 
     if (error) {
       console.error("Error deleting slot:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Failed to save the slot" }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });

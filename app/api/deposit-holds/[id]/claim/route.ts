@@ -66,6 +66,14 @@ export async function POST(
         req,
       );
     }
+    // Staff open these with a signed link: accept only photos of this deposit.
+    if (
+      evidencePaths.some(
+        (path) => !path.startsWith(`${holdId}/`) || path.includes(".."),
+      )
+    ) {
+      return errorResponse("Photo justificative invalide", 400, req);
+    }
     if (evidencePaths.length > MAX_PHOTOS_PER_CLAIM) {
       return errorResponse(
         `Maximum ${MAX_PHOTOS_PER_CLAIM} photos par réclamation`,

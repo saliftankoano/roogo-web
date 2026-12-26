@@ -1,3 +1,4 @@
+import { isCronRequest } from "@/lib/same-secret";
 import { NextResponse } from "next/server";
 import { flushDeferredSaleNotifications } from "@/lib/sale-notifications";
 
@@ -5,8 +6,7 @@ import { flushDeferredSaleNotifications } from "@/lib/sale-notifications";
 // (22:00–07:00 GMT) and sends one summarized push per recipient.
 // Scheduled for 07:00 UTC in vercel.json.
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

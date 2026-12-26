@@ -2,6 +2,7 @@ import { cors, corsOptions } from "@/lib/api-helpers";
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/user-sync";
 import { getAuthenticatedUser, isStaffOrFounder } from "@/lib/api-auth";
+import { listingObjectPath } from "@/lib/listing-photo-url";
 
 /**
  * @description Handle OPTIONS request for CORS
@@ -59,6 +60,19 @@ export async function POST(
 
     if (!isStaffOrFounder(user) && property.agent_id !== user.id) {
       return cors(json({ error: "Forbidden" }, 403));
+    }
+
+    // Only photos uploaded for this listing can be linked to it, so nobody can
+    // attach another owner's file (or an outside address) and then act on it.
+    const foreign = photos.some(
+      (photo: { url?: unknown }) =>
+        !listingObjectPath(photo?.url, {
+          supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          propertyId,
+        }),
+    );
+    if (foreign) {
+      return cors(json({ error: "Photo does not belong to this property" }, 400));
     }
 
     // 5. Create image records
@@ -132,7 +146,7 @@ export async function DELETE(
     const body = await req.json();
     const { url } = body;
 
-    if (!url) {
+    if (typeof url !== "string" || !url) {
       return cors(json({ error: "Missing image url" }, 400));
     }
 
@@ -153,6 +167,21 @@ export async function DELETE(
       return cors(json({ error: "Forbidden" }, 403));
     }
 
+    const { data: linkedImage, error: linkedImageError } = await supabase
+      .from("property_images")
+      .select("id")
+      .eq("property_id", propertyId)
+      .eq("url", url)
+      .limit(1)
+      .maybeSingle();
+    if (linkedImageError) {
+      console.error("Error reading image record:", linkedImageError);
+      return cors(json({ error: "Failed to delete image record" }, 500));
+    }
+    // Already gone, or a photo of another listing: nothing to delete, and
+    // above all no file to remove.
+    if (!linkedImage) return cors(json({ success: true }));
+
     // 4. Delete from database
     const { error: dbError } = await supabase.rpc("delete_property_image", {
       p_property_id: propertyId, p_url: url,
@@ -163,13 +192,21 @@ export async function DELETE(
       return cors(json({ error: "Failed to delete image record" }, 500));
     }
 
-    // 5. Delete from storage (if it's a supabase storage url)
-    if (url.includes("/storage/v1/object/public/listing/")) {
-      const path = url.split("/listing/")[1];
-      if (path) {
+    // 5. Delete the file, unless another listing still shows it
+    const path = listingObjectPath(url, {
+      supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    });
+    if (path) {
+      const { data: stillUsed, error: stillUsedError } = await supabase
+        .from("property_images")
+        .select("id")
+        .eq("url", url)
+        .limit(1)
+        .maybeSingle();
+      if (!stillUsed && !stillUsedError) {
         const { error: storageError } = await supabase.storage
           .from("listing")
-          .remove([decodeURIComponent(path)]);
+          .remove([path]);
 
         if (storageError) {
           console.error("Error deleting image from storage:", storageError);

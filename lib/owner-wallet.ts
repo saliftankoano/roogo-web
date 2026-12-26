@@ -239,10 +239,14 @@ export async function updateOwnerPayoutFromPawaPayStatus(
     updatePayload.completed_at = new Date().toISOString();
   }
 
-  const { data: payout, error } = await supabaseAdmin
+  let update = supabaseAdmin
     .from("owner_payouts")
     .update(updatePayload)
-    .eq("payout_id", payoutId)
+    .eq("payout_id", payoutId);
+  // A payout the owner received can never become failed: that would put the
+  // same earnings back in the wallet.
+  if (status !== "completed") update = update.neq("status", "completed");
+  const { data: payout, error } = await update
     .select("id")
     .maybeSingle();
 

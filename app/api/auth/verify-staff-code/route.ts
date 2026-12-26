@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { auth, currentUser, clerkClient } from "@clerk/nextjs/server";
 import { checkRateLimit, authLimiter } from "@/lib/rate-limit";
 import { safeError } from "@/lib/api-helpers";
+import { emailForAccountLink, orderedClerkEmails } from "@/lib/clerk-identity";
+import { sameSecret } from "@/lib/same-secret";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -45,7 +47,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (code !== staffSecret) {
+    if (!sameSecret(code, staffSecret)) {
       return NextResponse.json(
         { error: "Invalid staff code" },
         { status: 403 }
@@ -58,7 +60,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const email = user.emailAddresses[0]?.emailAddress;
+    const emails = orderedClerkEmails(
+      user.emailAddresses,
+      user.primaryEmailAddressId,
+    );
+    const email = emails[0]?.email_address;
+    // Only a verified address may attach this login to an existing row.
+    const linkEmail = emailForAccountLink(emails);
     const fullName =
       [user.firstName, user.lastName].filter(Boolean).join(" ") ||
       "Staff Member";
@@ -103,11 +111,11 @@ export async function POST(request: NextRequest) {
       .eq("clerk_id", userId)
       .maybeSingle();
 
-    if (!existingUser && email) {
+    if (!existingUser && linkEmail) {
       const { data: userByEmail } = await supabaseAdmin
         .from("users")
         .select("id, clerk_id, email, user_type")
-        .eq("email", email)
+        .eq("email", linkEmail)
         .maybeSingle();
       
       if (userByEmail) {
@@ -143,7 +151,7 @@ export async function POST(request: NextRequest) {
       });
 
       if (insertError) {
-        if (insertError.code === '23505') {
+        if (insertError.code === '23505' && linkEmail) {
             const { error: finalUpdateError } = await supabaseAdmin
                 .from("users")
                 .update({ 
@@ -151,7 +159,7 @@ export async function POST(request: NextRequest) {
                     staff_level: staffLevel,
                     clerk_id: userId 
                 })
-                .match({ email: email });
+                .match({ email: linkEmail });
             
             if (!finalUpdateError) {
                 return NextResponse.json({

@@ -275,7 +275,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getStaffOrFounder(req);
+    const user = await getStaffOrFounder(req, "listings.write");
     if (!user) return errorResponse("Forbidden", 403, req);
 
     const { id } = await params;

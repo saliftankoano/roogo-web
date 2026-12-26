@@ -6,6 +6,7 @@ import {
   updateUserInSupabase,
   deleteUserFromSupabase,
 } from "../../../../lib/user-sync";
+import { orderedClerkEmails } from "@/lib/clerk-identity";
 import { captureServerEvent, identifyServerUser } from "@/lib/posthog-server";
 
 interface WebhookEvent {
@@ -62,7 +63,9 @@ export async function POST(req: Request) {
       typeof publicMetadata.userType === "string"
         ? publicMetadata.userType
         : "renter";
-    const primaryEmail = data.email_addresses?.[0]?.email_address ?? null;
+    const primaryEmail =
+      orderedClerkEmails(data.email_addresses, data.primary_email_address_id)[0]
+        ?.email_address ?? null;
 
     switch (type) {
       case "user.created":

@@ -33,7 +33,7 @@ export default function DeleteAccountPage() {
       const response = await fetch("/api/account/delete-request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, userId: isSignedIn ? userId : null }),
+        body: JSON.stringify(formData),
       });
 
       if (!response.ok) {

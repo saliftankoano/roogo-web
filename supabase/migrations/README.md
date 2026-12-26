@@ -1,5 +1,9 @@
 # Database migration execution ledger
 
+## Internal tables and functions, server only (security) — 2026-12-26
+
+- [ ] [122_lock_internal_tables_and_functions.sql](./122_lock_internal_tables_and_functions.sql): **not run.** RLS on and client grants removed on the internal `talent_*` tables and `property_pending_edits`; internal `SECURITY DEFINER` functions callable by the service role only; creates `account_deletion_requests` if missing; one lease per payment (skipped with a notice if existing data has duplicates). Safe to run twice and for every app version: no client reads these. Tested on a disposable Postgres 16. Run the read-only [client access audit](../audits/client_access_audit.sql) before and after. Until it runs, the deletion form fails with an error if its table does not exist.
+
 ## WhatsApp agent, phase 1 — 2026-12-06
 
 - [x] [121_whatsapp_agent_executed.sql](./121_whatsapp_agent_executed.sql): **run by Salif on 2026-12-06 (confirmed by Salif: « We already ran the migration »; not independently verified). The header still says "NOT EXECUTED": bytes kept as run.** No dependency on other Roogo tables. Service-role tables `whatsapp_team_members`, `whatsapp_messages`, `whatsapp_media_jobs`, `whatsapp_rejected_events`, `whatsapp_status_events`; RPCs `whatsapp_ingest_message`, `whatsapp_record_status`, `whatsapp_claim_media_jobs`, `whatsapp_complete_media_job`, `whatsapp_retry_media_job`, `whatsapp_purge`, `whatsapp_normalize_phone` (execute revoked from PUBLIC, anon, authenticated); private bucket `whatsapp-media` (audio only, 16 MB). RLS on, no policies. Writes no data except the bucket row. Safe to run twice (tested on a disposable Supabase Postgres 17 container). Does NOT schedule anything: the pg_cron worker is `supabase/whatsapp/cron_enable.sql`, a separate approved step. Check 121 is still free before merging (119 and 120 are taken by open branches). Branch `feat/whatsapp-agent-webhook`.

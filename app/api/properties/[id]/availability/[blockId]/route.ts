@@ -57,7 +57,9 @@ export async function DELETE(
     if (!block) return errorResponse("Block not found", 404, req);
     if (block.property_id !== propertyId)
       return errorResponse("Forbidden", 403, req);
-    if (block.block_type === "booked") {
+    // A booking hold is a guest in the middle of paying: only the owner's own
+    // blocks can be lifted by hand.
+    if (block.block_type !== "owner_block") {
       return errorResponse(
         "Les dates réservées ne peuvent pas être supprimées manuellement",
         403,

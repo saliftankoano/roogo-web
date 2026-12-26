@@ -1,3 +1,4 @@
+import { userRowCan } from "@/lib/staff-access-server";
 import { NextResponse } from "next/server";
 import { cors, corsOptions, errorResponse } from "@/lib/api-helpers";
 import { isStaffType, getSaleConversation, resolveRole } from "@/lib/sale-chat";
@@ -28,7 +29,13 @@ export async function GET(
       id: user.id,
       user_type: user.user_type,
     });
-    if (!role) return errorResponse("Forbidden", 403, req);
+    // The mandate holds the seller's private price. A buyer's thread is about
+    // the same property, so being in a thread is not enough.
+    const allowed =
+      role === "staff"
+        ? userRowCan(user, "saleChat.view")
+        : role === "user" && conversation.kind === "seller";
+    if (!allowed) return errorResponse("Forbidden", 403, req);
 
     const mandate = await getLatestMandateForProperty(conversation.property_id);
     return cors(NextResponse.json({ success: true, mandate }), req);
@@ -48,7 +55,7 @@ export async function POST(
     if (!clerkUserId) return errorResponse("Unauthorized", 401, req);
     const user = await getOrSyncUserByClerkId(clerkUserId);
     if (!user) return errorResponse("User not found", 404, req);
-    if (!isStaffType(user.user_type))
+    if (!isStaffType(user.user_type) || !userRowCan(user, "saleChat.reply"))
       return errorResponse("Forbidden", 403, req);
 
     const { id } = await params;

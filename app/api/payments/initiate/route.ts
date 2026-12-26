@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyToken, createClerkClient } from "@clerk/backend";
 import {
-  ClerkUserData,
+  toClerkUserData,
   getSupabaseClient,
   getUserByClerkId,
   createUserInSupabase,
@@ -12,6 +12,8 @@ import { checkRateLimit, paymentLimiter } from "@/lib/rate-limit";
 import { BOOST_DURATION_DAYS } from "@/lib/constants";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { getMoveInPaymentBreakdown } from "@/lib/move-in-payment";
+import { clientLockMetadata } from "@/lib/paid-lease-terms";
+import { isSoldTransactionType } from "@/lib/sold-transactions";
 import { resolvePawaPayConfig } from "@/lib/pawapay-config";
 import {
   creditOwnerEarningForSchedule,
@@ -145,22 +147,7 @@ export async function POST(req: Request) {
         });
         const clerkUser = await clerkClient.users.getUser(clerkUserId);
 
-        const userData: ClerkUserData = {
-          id: clerkUser.id,
-          email_addresses: clerkUser.emailAddresses.map((e) => ({
-            email_address: e.emailAddress,
-          })),
-          first_name: clerkUser.firstName || undefined,
-          last_name: clerkUser.lastName || undefined,
-          image_url: clerkUser.imageUrl,
-          phone_numbers: clerkUser.phoneNumbers.map((p) => ({
-            phone_number: p.phoneNumber,
-          })),
-          public_metadata:
-            clerkUser.publicMetadata as ClerkUserData["public_metadata"],
-          private_metadata:
-            clerkUser.privateMetadata as ClerkUserData["private_metadata"],
-        };
+        const userData = toClerkUserData(clerkUser);
 
         user = await createUserInSupabase(userData);
         log("user-synced", { userId: user?.id });
@@ -204,6 +191,14 @@ export async function POST(req: Request) {
       metadata,
     } = validatedData;
 
+    if (!isSoldTransactionType(transactionType)) {
+      log("unpriced-transaction-type", { transactionType });
+      return errorResponse("Ce service n'est plus proposé.", 400, req);
+    }
+    if (transactionType === "property_lock" && !propertyId) {
+      return errorResponse("Property is required for this payment", 400, req);
+    }
+
     // Resolve correspondent: new clients send `correspondent`, legacy clients send `provider`
     const resolvedCorrespondentCode: string =
       correspondentCode ??
@@ -244,7 +239,10 @@ export async function POST(req: Request) {
     const supabase = getSupabaseClient();
     let resolvedAmount = amount;
     let resolvedPropertyId = propertyId || null;
-    let resolvedMetadata: Record<string, unknown> = metadata || {};
+    let resolvedMetadata: Record<string, unknown> =
+      transactionType === "property_lock"
+        ? clientLockMetadata(metadata)
+        : metadata || {};
     let appliedReferral = null as ReturnType<
       typeof applyReferralToQuote
     > | null;

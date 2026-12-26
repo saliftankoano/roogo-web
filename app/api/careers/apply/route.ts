@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/lib/user-sync";
+import { checkRateLimit, publicFormLimiter, requestIp } from "@/lib/rate-limit";
 import { hustleApplicationSchema } from "@/lib/validations";
 
 interface HustleApplicationPayload {
@@ -20,6 +21,17 @@ const CAPTCHA_LENGTH = 5;
 
 export async function POST(request: Request) {
   try {
+    const { success: allowed } = await checkRateLimit(
+      publicFormLimiter,
+      `careers:${requestIp(request)}`,
+    );
+    if (!allowed) {
+      return NextResponse.json(
+        { success: false, error: "Trop de demandes. Réessayez dans une heure." },
+        { status: 429 },
+      );
+    }
+
     const body = (await request.json()) as Partial<HustleApplicationPayload>;
 
     const captchaCode = body.captchaCode?.trim().toUpperCase() || "";
