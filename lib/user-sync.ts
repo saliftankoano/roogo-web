@@ -1,4 +1,9 @@
 import { isAssignableStaffLevel } from "@/lib/staff-access";
+import {
+  databaseUserType,
+  emailForAccountLink,
+  orderedClerkEmails,
+} from "@/lib/clerk-identity";
 import { createClient } from "@supabase/supabase-js";
 import { createClerkClient } from "@clerk/backend";
 import { redis } from "@/lib/rate-limit";
@@ -131,7 +136,13 @@ export async function fetchClerkSignupGeo(
 
 export interface ClerkUserData {
   id: string;
-  email_addresses?: Array<{ email_address: string }>;
+  email_addresses?: Array<{
+    id?: string;
+    email_address: string;
+    verified?: boolean;
+    verification?: { status?: string } | null;
+  }>;
+  primary_email_address_id?: string | null;
   first_name?: string;
   last_name?: string;
   image_url?: string;
@@ -167,11 +178,40 @@ export interface ClerkUserData {
     webOnboardingData?: OnboardingData;
     onboardingData?: OnboardingData; // legacy alias
   };
-  unsafe_metadata?: {
-    userType?: string;
-    companyName?: string;
-    facebookUrl?: string;
-    professionalLink?: string;
+}
+
+type ClerkSdkUser = {
+  id: string;
+  emailAddresses?: readonly unknown[];
+  primaryEmailAddressId?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  imageUrl?: string;
+  phoneNumbers?: ReadonlyArray<{ phoneNumber: string }>;
+  publicMetadata?: unknown;
+  privateMetadata?: unknown;
+};
+
+/**
+ * The one mapping from a Clerk SDK user to what the sync needs. Metadata the
+ * browser can write is left out on purpose, see lib/clerk-identity.ts.
+ */
+export function toClerkUserData(clerkUser: ClerkSdkUser): ClerkUserData {
+  return {
+    id: clerkUser.id,
+    email_addresses: orderedClerkEmails(
+      clerkUser.emailAddresses,
+      clerkUser.primaryEmailAddressId,
+    ),
+    first_name: clerkUser.firstName ?? undefined,
+    last_name: clerkUser.lastName ?? undefined,
+    image_url: clerkUser.imageUrl ?? undefined,
+    phone_numbers: clerkUser.phoneNumbers?.map((p) => ({
+      phone_number: p.phoneNumber,
+    })),
+    public_metadata: clerkUser.publicMetadata as ClerkUserData["public_metadata"],
+    private_metadata:
+      clerkUser.privateMetadata as ClerkUserData["private_metadata"],
   };
 }
 
@@ -198,49 +238,27 @@ export async function createUserInSupabase(
       phone_numbers,
       public_metadata,
       private_metadata,
-      unsafe_metadata,
     } = data;
 
-    const email = email_addresses?.[0]?.email_address;
+    const emails = orderedClerkEmails(
+      email_addresses,
+      data.primary_email_address_id,
+    );
+    const email = emails[0]?.email_address;
     if (!email) throw new Error("No email found for user");
     if (!clerkId) throw new Error("No clerk ID found for user");
 
     const fullName = [first_name, last_name].filter(Boolean).join(" ") || undefined;
     const phone = phone_numbers?.[0]?.phone_number;
     
-    // Get userType from metadata - no mapping needed after migration
-    const rawUserType =
-      public_metadata?.userType || 
-      public_metadata?.role || 
-      private_metadata?.userType || 
-      unsafe_metadata?.userType || 
-      "renter"; // Default to renter
-      
-    // Keep this aligned with the database constraint. Advertising is an
-    // optional capability, so it must never replace one of these primary roles.
-    const validUserTypes = [
-      "owner",
-      "agent",
-      "renter",
-      "staff",
-      "founder",
-      "hotel",
-    ];
-    let userType = rawUserType.toLowerCase();
-    
-    // Map legacy 'admin' to 'staff' if it comes from old metadata
-    if (userType === "admin") userType = "staff";
-    
-    const supabaseUserType = validUserTypes.includes(userType) ? userType : "renter";
+    const supabaseUserType = databaseUserType(public_metadata, private_metadata);
 
-    const companyName = public_metadata?.companyName || private_metadata?.companyName || unsafe_metadata?.companyName;
+    const companyName = public_metadata?.companyName || private_metadata?.companyName;
     const professionalLink = 
       public_metadata?.professionalLink || 
       public_metadata?.facebookUrl || 
       private_metadata?.professionalLink || 
-      private_metadata?.facebookUrl || 
-      unsafe_metadata?.professionalLink || 
-      unsafe_metadata?.facebookUrl;
+      private_metadata?.facebookUrl;
     
     // Merge onboarding data: webOnboardingData overrides mobileOnboardingData, legacy onboardingData as fallback
     const preferredLocale =
@@ -279,14 +297,15 @@ export async function createUserInSupabase(
       .eq("clerk_id", clerkId)
       .maybeSingle();
 
-    // 2. If not found, try to find by email
-    if (!existingUser) {
+    // 2. If not found, try to find by email, but only one Clerk has verified
+    const linkEmail = emailForAccountLink(emails);
+    if (!existingUser && linkEmail) {
       const { data: userByEmail } = await supabase
         .from("users")
         .select(
           "id, clerk_id, email, signup_city, signup_device_type, signup_device_is_mobile, signup_browser_name, signup_browser_version",
         )
-        .eq("email", email)
+        .eq("email", linkEmail)
         .maybeSingle();
 
       if (userByEmail) {
@@ -470,21 +489,7 @@ export async function getOrSyncUserByClerkId(clerkId: string): Promise<ReturnTyp
     const client = await clerkClient();
     const clerkUser = await client.users.getUser(clerkId);
 
-    const synced = await createUserInSupabase({
-      id: clerkUser.id,
-      email_addresses: clerkUser.emailAddresses.map((e) => ({
-        email_address: e.emailAddress,
-      })),
-      first_name: clerkUser.firstName ?? undefined,
-      last_name: clerkUser.lastName ?? undefined,
-      image_url: clerkUser.imageUrl,
-      phone_numbers: clerkUser.phoneNumbers?.map((p) => ({
-        phone_number: p.phoneNumber,
-      })),
-      public_metadata: clerkUser.publicMetadata as ClerkUserData["public_metadata"],
-      private_metadata: clerkUser.privateMetadata as ClerkUserData["private_metadata"],
-      unsafe_metadata: clerkUser.unsafeMetadata as ClerkUserData["unsafe_metadata"],
-    });
+    const synced = await createUserInSupabase(toClerkUserData(clerkUser));
 
     return synced;
   } catch (syncError) {

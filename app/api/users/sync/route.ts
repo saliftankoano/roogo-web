@@ -1,7 +1,7 @@
 import { auth, currentUser, clerkClient } from "@clerk/nextjs/server";
 import { verifyToken } from "@clerk/backend";
 import { NextResponse } from "next/server";
-import { createUserInSupabase, ClerkUserData } from "@/lib/user-sync";
+import { createUserInSupabase, toClerkUserData, type ClerkUserData } from "@/lib/user-sync";
 
 /**
  * POST /api/users/sync
@@ -27,24 +27,7 @@ export async function POST(req: Request) {
         if (!userId) throw new Error("No user ID in token");
         const client = await clerkClient();
         const clerkUser = await client.users.getUser(userId);
-        normalizedUser = {
-          id: clerkUser.id,
-          email_addresses: clerkUser.emailAddresses?.map((e) => ({
-            email_address: e.emailAddress,
-          })),
-          first_name: clerkUser.firstName ?? undefined,
-          last_name: clerkUser.lastName ?? undefined,
-          image_url: clerkUser.imageUrl ?? undefined,
-          phone_numbers: clerkUser.phoneNumbers?.map((p) => ({
-            phone_number: p.phoneNumber,
-          })),
-          public_metadata:
-            clerkUser.publicMetadata as ClerkUserData["public_metadata"],
-          private_metadata:
-            clerkUser.privateMetadata as ClerkUserData["private_metadata"],
-          unsafe_metadata:
-            clerkUser.unsafeMetadata as ClerkUserData["unsafe_metadata"],
-        };
+        normalizedUser = toClerkUserData(clerkUser);
       } catch {
         return NextResponse.json({ error: "Invalid token" }, { status: 401 });
       }
@@ -59,24 +42,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "User not found" }, { status: 404 });
       }
 
-      normalizedUser = {
-        id: clerkUser.id,
-        email_addresses: clerkUser.emailAddresses?.map((e) => ({
-          email_address: e.emailAddress,
-        })),
-        first_name: clerkUser.firstName ?? undefined,
-        last_name: clerkUser.lastName ?? undefined,
-        image_url: clerkUser.imageUrl ?? undefined,
-        phone_numbers: clerkUser.phoneNumbers?.map((p) => ({
-          phone_number: p.phoneNumber,
-        })),
-        public_metadata:
-          clerkUser.publicMetadata as ClerkUserData["public_metadata"],
-        private_metadata:
-          clerkUser.privateMetadata as ClerkUserData["private_metadata"],
-        unsafe_metadata:
-          clerkUser.unsafeMetadata as ClerkUserData["unsafe_metadata"],
-      };
+      normalizedUser = toClerkUserData(clerkUser);
     }
 
     if (!normalizedUser) {
@@ -103,7 +69,6 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error: "Failed to sync user",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 },
     );

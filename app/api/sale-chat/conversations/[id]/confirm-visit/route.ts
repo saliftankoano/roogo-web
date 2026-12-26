@@ -1,3 +1,4 @@
+import { userRowCan } from "@/lib/staff-access-server";
 import { NextResponse } from "next/server";
 import { cors, corsOptions, errorResponse } from "@/lib/api-helpers";
 import { isStaffType } from "@/lib/sale-chat";
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
     if (!clerkUserId) return errorResponse("Unauthorized", 401, req);
     const user = await getOrSyncUserByClerkId(clerkUserId);
     if (!user) return errorResponse("User not found", 404, req);
-    if (!isStaffType(user.user_type))
+    if (!isStaffType(user.user_type) || !userRowCan(user, "saleChat.reply"))
       return errorResponse("Forbidden", 403, req);
 
     const payload = (await req.json()) as {

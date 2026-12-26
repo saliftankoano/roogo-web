@@ -1,6 +1,7 @@
 import { resolvePawaPayConfig } from "@/lib/pawapay-config";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { mapPawaPayPayoutStatus } from "@/lib/owner-wallet";
+import { payoutDefinitelyNotSent } from "@/lib/payout-outcome";
 
 const FAILED_REFUND_STATUSES = new Set(["failed", "rejected", "not_found"]);
 
@@ -100,6 +101,12 @@ export async function initiatePawaPayPayout(
       };
     }
 
+    // Marking a payout failed gives the money back to the wallet, where it can
+    // be withdrawn again. Only do it when PawaPay definitely did not take it.
+    if (!payoutDefinitelyNotSent(response.status, statusCheck)) {
+      return { pawaPayStatus: "PROCESSING", payload: result };
+    }
+
     return {
       pawaPayStatus: "FAILED",
       payload: result,
@@ -151,10 +158,13 @@ export async function updateDepositRefundFromPawaPayStatus(
     updatePayload.completed_at = new Date().toISOString();
   }
 
-  const { data: refund, error } = await supabaseAdmin
+  let update = supabaseAdmin
     .from("deposit_refunds")
     .update(updatePayload)
-    .eq("refund_id", refundId)
+    .eq("refund_id", refundId);
+  // Money that reached the renter stays paid, whatever arrives late.
+  if (status !== "completed") update = update.neq("status", "completed");
+  const { data: refund, error } = await update
     .select("id, hold_id")
     .maybeSingle();
 
@@ -172,7 +182,7 @@ async function fetchPawaPayPayoutStatus(
   payoutId: string,
 ): Promise<Record<string, unknown> | null> {
   try {
-    const response = await fetch(`${config.url}/v2/payouts/${payoutId}`, {
+    const response = await fetch(`${config.url}/v2/payouts/${encodeURIComponent(payoutId)}`, {
       headers: { Authorization: `Bearer ${config.token}` },
     });
     if (!response.ok) return null;

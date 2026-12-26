@@ -156,7 +156,7 @@ export async function PATCH(
     const updates = (await request.json()) as PropertyPatchUpdates;
 
     // Verify user has required privileges
-    if (!isStaffOrFounder(user)) {
+    if (!isStaffOrFounder(user) || !userCan(user, "listings.write")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

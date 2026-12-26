@@ -25,7 +25,7 @@ export async function GET(
 
     let query = supabaseAdmin
       .from("property_blocked_dates")
-      .select("id, start_date, end_date, block_type, agreement_id, note, expires_at")
+      .select("id, start_date, end_date, block_type, expires_at")
       .eq("property_id", propertyId)
       .order("start_date", { ascending: true });
 

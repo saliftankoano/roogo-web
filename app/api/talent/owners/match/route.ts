@@ -21,9 +21,15 @@ export async function GET(req: Request) {
       );
     }
 
-    const candidates = Array.from(new Set([phone, normalized, normalized.replace(/^\+226/, "")]))
-      .filter(Boolean)
-      .map((value) => value.replace(/'/g, "''"));
+    // These go into a PostgREST filter string, where a comma starts a new
+    // condition: keep digits and "+" only.
+    const candidates = Array.from(
+      new Set(
+        [phone, normalized, normalized.replace(/^\+226/, "")].map((value) =>
+          value.replace(/[^\d+]/g, ""),
+        ),
+      ),
+    ).filter(Boolean);
 
     const orQuery = candidates
       .flatMap((value) => [`phone.eq.${value}`, `whatsapp.eq.${value}`])

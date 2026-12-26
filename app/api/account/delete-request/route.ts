@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { cors, errorResponse } from "@/lib/api-helpers";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { checkRateLimit, publicFormLimiter, requestIp } from "@/lib/rate-limit";
+import { resolveClerkId } from "@/lib/request-auth";
+import { getUserByClerkId } from "@/lib/user-sync";
 
 export async function OPTIONS() {
   return new Response(null, {
@@ -15,8 +18,18 @@ export async function OPTIONS() {
 
 export async function POST(req: Request) {
   try {
+    const { success: allowed } = await checkRateLimit(
+      publicFormLimiter,
+      `account-deletion:${requestIp(req)}`,
+    );
+    if (!allowed) return errorResponse("Too many requests", 429, req);
+
     const body = await req.json();
-    const { name, email, reason, additionalInfo, userId } = body;
+    const { name, email, reason, additionalInfo } = body;
+    // The form is open to people who cannot sign in. When someone is signed in,
+    // the account comes from their session, never from the body.
+    const clerkUserId = await resolveClerkId(req).catch(() => null);
+    const user = clerkUserId ? await getUserByClerkId(clerkUserId) : null;
 
     // Validate required fields
     if (!name || !email || !reason) {
@@ -33,7 +46,7 @@ export async function POST(req: Request) {
     const { error: insertError } = await supabaseAdmin
       .from("account_deletion_requests")
       .insert({
-        user_id: userId || null,
+        user_id: user?.id ?? null,
         name,
         email,
         reason,
@@ -44,13 +57,8 @@ export async function POST(req: Request) {
 
     if (insertError) {
       console.error("Error storing deletion request:", insertError);
-      // Don't fail if table doesn't exist - log for manual processing
-      console.log("Deletion request (manual processing):", {
-        name,
-        email,
-        reason,
-        userId,
-      });
+      // Saying "received" here would lose the request: let the person retry.
+      return errorResponse("Failed to process deletion request", 500, req);
     }
 
     // TODO: Send email notification to admin

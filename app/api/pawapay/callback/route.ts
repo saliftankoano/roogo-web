@@ -20,15 +20,16 @@ import {
   extractPaymentPayerPhone,
   shouldApplyPaymentStatus,
 } from "@/lib/payment-failures";
+import { confirmPawaPayCallback } from "@/lib/pawapay-callback-check";
 import { queuePaymentFailureNotification } from "@/lib/payment-failure-notifications";
 import {
   finalizeMonthlyPropertyLock,
   isMonthlyProperty,
 } from "@/lib/property-lock-finalization";
 
-// PawaPay IPs to whitelist
+// PawaPay addresses. They only filter noise: what a callback says is checked
+// with PawaPay before it is believed.
 const PAWAPAY_IPS = [
-  "3.64.89.224", // Sandbox
   "18.192.208.15", // Production
   "18.195.113.136", // Production
   "3.72.212.107", // Production
@@ -71,32 +72,66 @@ export async function POST(req: Request) {
 
     // 1. Parse Body
     const body = await req.json();
-    const data = Array.isArray(body) ? body[0] : body;
-
-    const transactionId = data.depositId || data.payoutId || data.refundId;
-    const { status, failureReason } = data;
-
-    log("callback-parsed", {
-      transactionId,
-      status,
-      failureReason,
-      idType: data.depositId
-        ? "deposit"
-        : data.payoutId
-          ? "payout"
-          : data.refundId
-            ? "refund"
-            : "unknown",
-      bodyKeys: Object.keys(data),
-      rawBody: JSON.stringify(data).slice(0, 500),
-    });
-
-    if (!transactionId || !status) {
-      log("invalid-payload", { transactionId, status, data });
+    const claimed = Array.isArray(body) ? body[0] : body;
+    if (!claimed || typeof claimed !== "object") {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     }
 
-    if (data.payoutId) {
+    const transactionId =
+      claimed.depositId || claimed.payoutId || claimed.refundId;
+
+    log("callback-parsed", {
+      transactionId,
+      claimedStatus: claimed.status,
+      idType: claimed.depositId
+        ? "deposit"
+        : claimed.payoutId
+          ? "payout"
+          : claimed.refundId
+            ? "refund"
+            : "unknown",
+      bodyKeys: Object.keys(claimed),
+    });
+
+    if (!transactionId || !claimed.status) {
+      log("invalid-payload", { transactionId, claimedStatus: claimed.status });
+      return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    }
+
+    // Refund callbacks carry no deposit or payout of ours to update.
+    if (!claimed.depositId && !claimed.payoutId) {
+      log("refund-acknowledged", { refundId: transactionId });
+      return NextResponse.json({ received: true });
+    }
+
+    // 1b. Ask PawaPay, with our own key, what really happened. The callback is
+    // only a hint that something changed.
+    const check = await confirmPawaPayCallback(
+      claimed.depositId ? "deposit" : "payout",
+      transactionId,
+    );
+    if (check.outcome === "unavailable") {
+      log("callback-check-unavailable", { transactionId, reason: check.reason });
+      return NextResponse.json(
+        { error: "Unable to confirm with PawaPay; retry callback" },
+        { status: 503 },
+      );
+    }
+    if (check.outcome === "unknown") {
+      log("callback-not-ours", { transactionId, claimedStatus: claimed.status });
+      return NextResponse.json({ error: "Unknown payment" }, { status: 404 });
+    }
+    const { status, data } = check;
+    const failureReason = data.failureReason;
+    if (status !== claimed.status) {
+      log("callback-status-corrected", {
+        transactionId,
+        claimedStatus: claimed.status,
+        status,
+      });
+    }
+
+    if (claimed.payoutId && !claimed.depositId) {
       try {
         const updateResult = await updateOwnerPayoutFromPawaPayStatus(
           transactionId,
@@ -251,7 +286,6 @@ export async function POST(req: Request) {
         fetchError: String(fetchError),
         pawaPayStatus: status,
         failureReason: failureReason ? JSON.stringify(failureReason) : null,
-        fullPayload: JSON.stringify(data).slice(0, 1000),
       });
 
       // Still return 200 OK to PawaPay to acknowledge receipt
@@ -645,9 +679,6 @@ export async function POST(req: Request) {
       error: String(error),
       stack: error instanceof Error ? error.stack : undefined,
     });
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "Callback failed" }, { status: 500 });
   }
 }

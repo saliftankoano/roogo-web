@@ -21,7 +21,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getStaffOrFounder(request);
+    const user = await getStaffOrFounder(request, "listings.write");
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

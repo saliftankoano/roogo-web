@@ -1,3 +1,4 @@
+import { isCronRequest } from "@/lib/same-secret";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
@@ -6,8 +7,7 @@ const RETENTION_DAYS = 7;
 const BATCH_LIMIT = 200;
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

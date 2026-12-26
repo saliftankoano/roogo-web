@@ -117,7 +117,7 @@ Grouped by concern. Every route handler is in `route.ts`.
 - `api/admin/` — staff-only endpoints
 - `api/cron/` — scheduled jobs (aggregate-views, property-storage-cleanup)
 - `api/pricing/`, `api/push-tokens/`, `api/auth/`, `api/users/`
-- `api/careers/apply`, `api/account/delete-request`, `api/health`, `api/test-webhook`
+- `api/careers/apply`, `api/account/delete-request`, `api/health`
 
 ### Middleware (`middleware.ts`)
 

@@ -1,3 +1,4 @@
+import { paidLeaseTerms } from "@/lib/paid-lease-terms";
 import { NextResponse } from "next/server";
 import { verifyToken } from "@clerk/backend";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -54,8 +55,6 @@ export async function POST(req: Request) {
     const body = await req.json();
     const {
       applicationId,
-      startDate,
-      endDate,
       termsText,
       dosAndDonts = [],
       interdictions = [],
@@ -84,6 +83,10 @@ export async function POST(req: Request) {
       monthlyRent: number;
       cautionMois?: number;
       loyerAvanceMois?: number;
+    };
+    let { startDate, endDate } = body as {
+      startDate?: string;
+      endDate?: string;
     };
 
     // The mobile owner flow opens the agreement from a Roogo application and
@@ -130,8 +133,8 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!propertyId || !monthlyRent) {
-      return errorResponse("propertyId and monthlyRent are required", 400, req);
+    if (!propertyId) {
+      return errorResponse("propertyId is required", 400, req);
     }
 
     // Fetch the property (no is_test filter — supports test properties in dev)
@@ -162,6 +165,9 @@ export async function POST(req: Request) {
           req,
         );
       }
+      if (!(Number(monthlyRent) > 0)) {
+        return errorResponse("monthlyRent is required", 400, req);
+      }
       ownerId = user.id;
       renterId = bodyRenterId;
     } else {
@@ -187,12 +193,42 @@ export async function POST(req: Request) {
       }
 
       ownerId = property.agent_id;
-      renterId = bodyRenterId || user.id;
+      // The payer is the tenant. Rent and months are what they paid for, never
+      // what the request says: the months covered here become owner earnings.
+      renterId = user.id;
       isRenterFlow = true;
       // Use the Supabase transactions.id (FK target), not the PawaPay deposit ID
       lockedTransactionId = transaction.id;
       lockedTransactionMetadata =
         (transaction.metadata as Record<string, unknown> | null) || null;
+      const terms = paidLeaseTerms(lockedTransactionMetadata, property);
+      monthlyRent = terms.monthlyRent;
+      cautionMois = terms.cautionMois;
+      loyerAvanceMois = terms.loyerAvanceMois;
+      startDate = terms.startDate ?? startDate;
+      endDate = terms.endDate ?? endDate;
+
+      // One payment pays for one lease. Without this, a lease that was later
+      // declined could be created again and credit the owner a second time.
+      const { data: paidAgreement, error: paidAgreementError } =
+        await supabaseAdmin
+          .from("rental_agreements")
+          .select("id")
+          .eq("transaction_id", transaction.id)
+          .limit(1)
+          .maybeSingle();
+      if (paidAgreementError) {
+        return errorResponse("Unable to verify the agreement", 500, req);
+      }
+      if (paidAgreement) {
+        return cors(
+          NextResponse.json({
+            success: true,
+            agreement: { id: paidAgreement.id },
+          }),
+          req,
+        );
+      }
     }
 
     // Daily rentals allow multiple concurrent agreements (different guests, different date
@@ -227,22 +263,6 @@ export async function POST(req: Request) {
         return errorResponse(
           "An active agreement already exists for this property",
           409,
-          req,
-        );
-      }
-    } else if (isRenterFlow && lockedTransactionId) {
-      const { data: existingDailyAgreement } = await supabaseAdmin
-        .from("rental_agreements")
-        .select("id")
-        .eq("transaction_id", lockedTransactionId)
-        .maybeSingle();
-
-      if (existingDailyAgreement) {
-        return cors(
-          NextResponse.json({
-            success: true,
-            agreement: { id: existingDailyAgreement.id },
-          }),
           req,
         );
       }

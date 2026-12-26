@@ -10,7 +10,7 @@ import {
   getOrSyncUserByClerkId,
   getSupabaseClient,
   createUserInSupabase,
-  ClerkUserData,
+  toClerkUserData,
 } from "@/lib/user-sync";
 import { convertIdsToLabels } from "@/lib/interdictions";
 import { cors, corsOptions, errorResponse, safeError } from "@/lib/api-helpers";
@@ -174,24 +174,9 @@ export async function POST(req: Request) {
         const { clerkClient } = await import("@clerk/nextjs/server");
         const client = await clerkClient();
         const clerkUser = await client.users.getUser(clerkUserId);
-        const freshUser = await createUserInSupabase({
-          id: clerkUser.id,
-          email_addresses: clerkUser.emailAddresses.map((e) => ({
-            email_address: e.emailAddress,
-          })),
-          first_name: clerkUser.firstName ?? undefined,
-          last_name: clerkUser.lastName ?? undefined,
-          image_url: clerkUser.imageUrl,
-          phone_numbers: clerkUser.phoneNumbers?.map((p) => ({
-            phone_number: p.phoneNumber,
-          })),
-          public_metadata:
-            clerkUser.publicMetadata as ClerkUserData["public_metadata"],
-          private_metadata:
-            clerkUser.privateMetadata as ClerkUserData["private_metadata"],
-          unsafe_metadata:
-            clerkUser.unsafeMetadata as ClerkUserData["unsafe_metadata"],
-        });
+        const freshUser = await createUserInSupabase(
+          toClerkUserData(clerkUser),
+        );
         if (freshUser?.user_type === "hotel") {
           hotelAdminMembership = (
             await getMembershipsForUser(freshUser.id)

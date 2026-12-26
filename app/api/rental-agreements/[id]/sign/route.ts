@@ -1,3 +1,4 @@
+import { canSignAgreement } from "@/lib/paid-lease-terms";
 import { NextResponse } from "next/server";
 import { verifyToken } from "@clerk/backend";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -85,6 +86,10 @@ export async function POST(
     }
     if (role === "renter" && agreement.renter_id !== user.id) {
       return errorResponse("Forbidden: you are not the renter", 403, req);
+    }
+
+    if (!canSignAgreement(agreement.status)) {
+      return errorResponse("This agreement can no longer be signed", 409, req);
     }
 
     const now = new Date().toISOString();

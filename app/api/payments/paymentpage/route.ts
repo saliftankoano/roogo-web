@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyToken, createClerkClient } from "@clerk/backend";
 import {
-  ClerkUserData,
+  toClerkUserData,
   getSupabaseClient,
   getUserByClerkId,
   createUserInSupabase,
@@ -10,6 +10,8 @@ import { cors, corsOptions, safeError, errorResponse } from "@/lib/api-helpers";
 import { checkRateLimit, paymentLimiter } from "@/lib/rate-limit";
 import { z } from "zod";
 import { captureServerEvent } from "@/lib/posthog-server";
+import { clientLockMetadata } from "@/lib/paid-lease-terms";
+import { isSoldTransactionType } from "@/lib/sold-transactions";
 import { resolvePawaPayConfig } from "@/lib/pawapay-config";
 import {
   applyReferralToQuote,
@@ -129,22 +131,7 @@ export async function POST(req: Request) {
         });
         const clerkUser = await clerkClient.users.getUser(clerkUserId);
 
-        const userData: ClerkUserData = {
-          id: clerkUser.id,
-          email_addresses: clerkUser.emailAddresses.map((e) => ({
-            email_address: e.emailAddress,
-          })),
-          first_name: clerkUser.firstName || undefined,
-          last_name: clerkUser.lastName || undefined,
-          image_url: clerkUser.imageUrl,
-          phone_numbers: clerkUser.phoneNumbers.map((p) => ({
-            phone_number: p.phoneNumber,
-          })),
-          public_metadata:
-            clerkUser.publicMetadata as ClerkUserData["public_metadata"],
-          private_metadata:
-            clerkUser.privateMetadata as ClerkUserData["private_metadata"],
-        };
+        const userData = toClerkUserData(clerkUser);
 
         user = await createUserInSupabase(userData);
         log("user-synced", { userId: user?.id });
@@ -196,8 +183,16 @@ export async function POST(req: Request) {
       metadata,
     } = validatedData;
 
+    if (!isSoldTransactionType(transactionType)) {
+      log("unpriced-transaction-type", { transactionType });
+      return errorResponse("Ce service n'est plus proposé.", 400, req);
+    }
+
     const pawaPayCountry: PaymentPageCountry = requestedCountry ?? "BFA";
-    let resolvedMetadata: Record<string, unknown> = metadata || {};
+    let resolvedMetadata: Record<string, unknown> =
+      transactionType === "property_lock"
+        ? clientLockMetadata(metadata)
+        : metadata || {};
     const supabase = getSupabaseClient();
     const normalizedReferralCode = normalizeReferralCode(
       referralCode || resolvedMetadata.referralCode,

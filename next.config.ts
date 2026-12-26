@@ -1,6 +1,21 @@
 import type { NextConfig } from "next";
 
+// Sent with every response. The policy only covers what cannot break a page:
+// who may frame us, <base>, and plugins. A script policy needs a trial in
+// report-only mode first (Clerk, PostHog and Meta load their own scripts).
+const SECURITY_HEADERS = [
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+  },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   /* config options here */
   images: {
     remotePatterns: [
@@ -38,6 +53,9 @@ const nextConfig: NextConfig = {
     // on mobile photo batches. Raise to avoid silent truncation of the
     // request body (which surfaces as SyntaxError in req.json()).
     middlewareClientMaxBodySize: "25mb",
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   async redirects() {
     return [

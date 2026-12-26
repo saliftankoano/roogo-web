@@ -112,23 +112,13 @@ registerHooks({
     return next(specifier, context);
   },
 });
-const { createUserInSupabase } = await import(pathToFileURL(path.join(root, "lib/user-sync.ts")).href);
+const { createUserInSupabase, toClerkUserData } = await import(pathToFileURL(path.join(root, "lib/user-sync.ts")).href);
 
 let done = 0;
 let failed = 0;
 for (const u of missing) {
   try {
-    await createUserInSupabase({
-      id: u.id,
-      email_addresses: u.emailAddresses.map((e) => ({ email_address: e.emailAddress })),
-      first_name: u.firstName ?? undefined,
-      last_name: u.lastName ?? undefined,
-      image_url: u.imageUrl,
-      phone_numbers: u.phoneNumbers?.map((p) => ({ phone_number: p.phoneNumber })),
-      public_metadata: u.publicMetadata,
-      private_metadata: u.privateMetadata,
-      unsafe_metadata: u.unsafeMetadata,
-    });
+    await createUserInSupabase(toClerkUserData(u));
     done += 1;
   } catch (error) {
     failed += 1;
